@@ -1,0 +1,10 @@
+# No subir las dependencias de Node.js
+node_modules/
+**/node_modules/
+
+# No subir archivos generados por Vite
+dist/
+**/dist/
+
+# No subir datos privados
+.env
