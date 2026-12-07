@@ -1,0 +1,27 @@
+/* Eliminamos los márgenes y espacios predeterminados */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* La página ocupa toda la ventana */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #211b35;
+}
+
+/* Contenedor principal del videojuego */
+#game {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* El canvas de Phaser ocupa todo el contenedor */
+#game canvas {
+  display: block;
+}

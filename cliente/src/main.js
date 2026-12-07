@@ -1,42 +1,28 @@
-// Importamos Phaser para poder utilizar su motor 2D
-import Phaser from 'phaser';
+import Phaser from "phaser";
 
-// Configuración inicial del videojuego
-const config = {
-    type: Phaser.AUTO,
+// Importamos la configuración general
+import config from "./game/config.js";
 
-    // Dimensiones de nuestro juego
-    width: 800,
-    height: 600,
+// Importamos todas las escenas
+import MenuScene from "./game/MenuScene.js";
+import CrearPartidaScene from "./game/CrearPartidaScene.js";
+import UnirsePartidaScene from "./game/UnirsePartidaScene.js";
+import CodigoInvitacionScene from "./game/CodigoInvitacionScene.js";
+import SalaEsperaScene from "./game/SalaEsperaScene.js";
+import ComoJugarScene from "./game/ComoJugarScene.js";
+import MansionScene from "./game/MansionScene.js";
+import "./styles/main.css";
 
-    // Elemento HTML donde aparecerá el juego
-    parent: 'game',
+// Registramos todas las escenas
+config.scene = [
+  MenuScene,
+  CrearPartidaScene,
+  UnirsePartidaScene,
+  CodigoInvitacionScene,
+  SalaEsperaScene,
+  ComoJugarScene,
+  MansionScene,
+];
 
-    // Color de fondo
-    backgroundColor: '#211b35',
-
-    // Escena principal
-    scene: {
-        create: create
-    }
-};
-
-// Función que se ejecuta cuando comienza la escena
-function create() {
-
-    // Añadimos un título en el centro de la pantalla
-    this.add.text(400, 250, 'HAUNTED HOUSE', {
-        fontSize: '48px',
-        color: '#ffffff',
-        fontStyle: 'bold'
-    }).setOrigin(0.5);
-
-    // Añadimos un mensaje debajo del título
-    this.add.text(400, 320, 'La aventura está a punto de comenzar...', {
-        fontSize: '20px',
-        color: '#d6c9ef'
-    }).setOrigin(0.5);
-}
-
-// Iniciamos el videojuego con la configuración anterior
+// Iniciamos el videojuego
 const game = new Phaser.Game(config);
