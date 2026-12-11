@@ -12,7 +12,7 @@ export default class MansionScene extends Phaser.Scene {
   // ======================================
 
   preload() {
-    // Cargamos la imagen de referencia de nuestra mansión
+    // Cargamos la imagen de la mansión
     this.load.image("mansion", "/assets/maps/mansion-reference.png");
 
     // Cargamos el spritesheet de la chica
@@ -22,9 +22,9 @@ export default class MansionScene extends Phaser.Scene {
     });
 
     // Cargamos el spritesheet del fantasma
-    this.load.spritesheet("ghost", "/assets/characters/ghost.png", {
-      frameWidth: 524,
-      frameHeight: 704,
+    this.load.spritesheet("ghost-direcciones", "/assets/characters/ghst.png", {
+      frameWidth: 443,
+      frameHeight: 221,
     });
   }
 
@@ -41,7 +41,6 @@ export default class MansionScene extends Phaser.Scene {
 
     // Cargamos la imagen de la mansión
     const mansion = this.add.image(0, 0, "mansion");
-
     mansion.setOrigin(0, 0);
 
     // Calculamos la escala para mantener las proporciones
@@ -195,7 +194,7 @@ export default class MansionScene extends Phaser.Scene {
     crearLlave(1400, 550);
 
     // ======================================
-    // CREAR AL JUGADOR
+    // CREAR EL JUGADOR
     // ======================================
 
     this.jugador = new Player(
@@ -210,6 +209,36 @@ export default class MansionScene extends Phaser.Scene {
       x: this.jugador.sprite.x,
       y: this.jugador.sprite.y,
     };
+
+    // ======================================
+    // SISTEMA DE VICTORIA
+    // ======================================
+
+    // La partida todavía no ha terminado
+    this.partidaTerminada = false;
+
+    // La posición inicial será también la zona de salida
+    this.zonaSalida = {
+      x: this.posicionInicialJugador.x,
+      y: this.posicionInicialJugador.y,
+    };
+
+    // Indicamos dónde está la salida
+    this.textoSalida = this.add.text(
+      this.zonaSalida.x,
+      this.zonaSalida.y - 55,
+      "SALIDA",
+      {
+        fontSize: "16px",
+        color: "#ffe6a0",
+        fontStyle: "bold",
+        backgroundColor: "#40334e",
+        padding: { x: 8, y: 5 },
+      },
+    );
+
+    this.textoSalida.setOrigin(0.5);
+    this.textoSalida.setDepth(10);
 
     // Tiempo de protección después de ser atrapado
     this.invulnerableHasta = 0;
@@ -270,36 +299,44 @@ export default class MansionScene extends Phaser.Scene {
     // RUTA DEL FANTASMA
     // ======================================
 
-    // Definimos los puntos que recorrerá el fantasma
-    // Las coordenadas corresponden a la imagen original
-
+    // Definimos los puntos de paso por las zonas libres
     const rutaFantasma = [
-      // Salón
-      { x: 250, y: 390 },
-
-      // Pasillo central
-      { x: 500, y: 390 },
+      // COMEDOR CENTRAL
       { x: 760, y: 390 },
+      { x: 610, y: 390 },
+      { x: 500, y: 390 },
 
-      // Zona de la biblioteca
-      { x: 500, y: 270 },
-      { x: 250, y: 270 },
+      // CONEXIÓN HACIA EL SALÓN
+      { x: 500, y: 300 },
+      { x: 400, y: 300 },
 
-      // Habitación del piano
-      { x: 760, y: 270 },
-      { x: 950, y: 270 },
+      // SALÓN
+      { x: 400, y: 390 },
+      { x: 400, y: 520 },
 
-      // Dormitorio
-      { x: 1250, y: 270 },
+      // REGRESO AL PASILLO CENTRAL
+      { x: 500, y: 520 },
+      { x: 500, y: 650 },
 
-      // Cocina
-      { x: 1250, y: 420 },
+      // ALMACÉN
+      { x: 400, y: 700 },
+      { x: 400, y: 800 },
 
-      // Comedor
-      { x: 760, y: 550 },
+      // PASILLO INFERIOR
+      { x: 600, y: 800 },
+      { x: 760, y: 800 },
 
-      // Almacén
-      { x: 250, y: 700 },
+      // ZONA INFERIOR DERECHA
+      { x: 950, y: 800 },
+      { x: 1100, y: 800 },
+
+      // COCINA
+      { x: 1100, y: 520 },
+      { x: 1100, y: 390 },
+
+      // REGRESO AL COMEDOR
+      { x: 950, y: 390 },
+      { x: 760, y: 390 },
     ];
 
     // Convertimos las coordenadas del mapa
@@ -391,10 +428,121 @@ export default class MansionScene extends Phaser.Scene {
   }
 
   // ======================================
+  // COMPROBAR SI EL JUGADOR HA GANADO
+  // ======================================
+
+  comprobarVictoria() {
+    // Solo podemos ganar cuando tenemos las 3 llaves
+    if (this.llavesRecogidas < 3 || this.partidaTerminada) {
+      return;
+    }
+
+    // Calculamos la distancia hasta la salida
+    const distancia = Phaser.Math.Distance.Between(
+      this.jugador.sprite.x,
+      this.jugador.sprite.y,
+      this.zonaSalida.x,
+      this.zonaSalida.y,
+    );
+
+    // Si el jugador llega a la salida, gana
+    if (distancia < 55) {
+      this.mostrarVictoria();
+    }
+  }
+
+  // ======================================
+  // MOSTRAR PANTALLA DE VICTORIA
+  // ======================================
+
+  mostrarVictoria() {
+    // Marcamos la partida como terminada
+    this.partidaTerminada = true;
+
+    // Detenemos las animaciones de los personajes
+    this.jugador.sprite.anims.stop();
+    this.fantasma.sprite.anims.stop();
+
+    // Fondo oscuro para destacar el mensaje
+    const fondo = this.add.rectangle(
+      this.scale.width / 2,
+      this.scale.height / 2,
+      this.scale.width,
+      this.scale.height,
+      0x000000,
+      0.75,
+    );
+
+    fondo.setScrollFactor(0);
+    fondo.setDepth(50);
+
+    // Mensaje principal de victoria
+    const titulo = this.add.text(
+      this.scale.width / 2,
+      this.scale.height / 2 - 70,
+      "¡HAS ESCAPADO!",
+      {
+        fontSize: "42px",
+        color: "#ffe6a0",
+        fontStyle: "bold",
+      },
+    );
+
+    titulo.setOrigin(0.5);
+    titulo.setScrollFactor(0);
+    titulo.setDepth(51);
+
+    // Mensaje secundario
+    const mensaje = this.add.text(
+      this.scale.width / 2,
+      this.scale.height / 2,
+      "Has conseguido las 3 llaves y escapado de la mansión.",
+      {
+        fontSize: "18px",
+        color: "#ffffff",
+        align: "center",
+      },
+    );
+
+    mensaje.setOrigin(0.5);
+    mensaje.setScrollFactor(0);
+    mensaje.setDepth(51);
+
+    // Botón para volver al menú
+    const boton = this.add.text(
+      this.scale.width / 2,
+      this.scale.height / 2 + 85,
+      "VOLVER AL MENÚ",
+      {
+        fontSize: "20px",
+        color: "#211b35",
+        backgroundColor: "#ffe6a0",
+        padding: { x: 20, y: 12 },
+        fontStyle: "bold",
+      },
+    );
+
+    boton.setOrigin(0.5);
+    boton.setScrollFactor(0);
+    boton.setDepth(51);
+
+    boton.setInteractive({ useHandCursor: true });
+
+    boton.on("pointerdown", () => {
+      this.scene.start("MenuScene");
+    });
+  }
+
+  // ======================================
   // ACTUALIZAR EL JUEGO
   // ======================================
 
   update(time, delta) {
+    // Si la partida ha terminado, no seguimos actualizando
+    if (this.partidaTerminada) {
+      return;
+    }
+
     // Actualizamos el movimiento del jugador
     if (this.jugador) {
       this.jugador.update(delta, this.limites, this.colisiones);
@@ -410,5 +558,8 @@ export default class MansionScene extends Phaser.Scene {
 
     // Comprobamos si el fantasma atrapa al jugador
     this.comprobarContactoFantasma(time);
+
+    // Comprobamos si el jugador ha llegado a la salida
+    this.comprobarVictoria();
   }
 }
