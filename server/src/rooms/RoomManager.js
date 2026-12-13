@@ -61,7 +61,7 @@ function unirsePartida(codigo, socketId, nombreJugador) {
     };
   }
 
-  // Limitamos la partida a 4 jugadores
+  // Limitamos la partida a al max de 4 jugadores
   if (partida.jugadores.length >= 4) {
     return {
       correcto: false,

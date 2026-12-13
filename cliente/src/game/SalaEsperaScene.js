@@ -1,40 +1,78 @@
 import Phaser from "phaser";
+import { socket } from "../multiplayer/socket.js";
 
 export default class SalaEsperaScene extends Phaser.Scene {
   constructor() {
     super("SalaEsperaScene");
+
+    // Guardamos los datos recibidos del servidor
+    this.codigoPartida = "";
+    this.jugadores = [];
+
+    // Colores para distinguir a los jugadores
+    this.coloresJugadores = [0xb58be8, 0x75c9c0, 0xe9a46c, 0xe58ba8];
+
+    this.elementosJugadores = [];
+  }
+
+  // Recibimos los datos enviados desde CrearPartidaScene
+  init(datos) {
+    this.codigoPartida = datos.codigo || "";
+    this.jugadores = datos.jugadores || [];
   }
 
   create() {
-    // Código provisional de nuestra partida
-    const codigoPartida = "MANSION25";
+    const centroX = 400;
 
-    // Jugadores de ejemplo
-    const jugadores = ["Jugador 1 (Anfitrión)", "Jugador 2"];
+    // Fondo principal
+    this.cameras.main.setBackgroundColor("#211b35");
 
-    // Título de la pantalla
+    // Decoración del fondo
+    for (let i = 0; i < 30; i++) {
+      const x = Phaser.Math.Between(20, 780);
+      const y = Phaser.Math.Between(10, 590);
+
+      this.add.circle(x, y, 2, 0xf5d77a, 0.35);
+    }
+
+    // Título principal
     this.add
-      .text(400, 65, "SALA DE ESPERA", {
-        fontSize: "38px",
+      .text(centroX, 42, "✦  SALA DE ESPERA  ✦", {
+        fontSize: "34px",
         color: "#f5d77a",
         fontStyle: "bold",
       })
       .setOrigin(0.5);
 
-    // Texto explicativo
     this.add
-      .text(400, 115, "Comparte el código con tus amigos", {
-        fontSize: "18px",
-        color: "#ffffff",
+      .text(centroX, 82, "La mansión espera a sus visitantes...", {
+        fontSize: "16px",
+        color: "#d8cce8",
+      })
+      .setOrigin(0.5);
+
+    // Tarjeta principal
+    this.add
+      .rectangle(centroX, 300, 590, 400, 0x302442)
+      .setStrokeStyle(2, 0x98734c);
+
+    // Sección del código
+    this.add
+      .text(centroX, 130, "CÓDIGO DE INVITACIÓN", {
+        fontSize: "17px",
+        color: "#f5d77a",
+        fontStyle: "bold",
       })
       .setOrigin(0.5);
 
     // Fondo del código
-    this.add.rectangle(400, 185, 250, 55, 0xffffff);
-
-    // Mostrar código
     this.add
-      .text(400, 185, codigoPartida, {
+      .rectangle(centroX, 178, 300, 55, 0xf3e5c8)
+      .setStrokeStyle(2, 0xb58b55);
+
+    // Código recibido del servidor
+    this.textoCodigo = this.add
+      .text(centroX, 178, this.codigoPartida, {
         fontSize: "27px",
         color: "#594477",
         fontStyle: "bold",
@@ -42,73 +80,189 @@ export default class SalaEsperaScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     // Botón para copiar el código
-    this.crearBoton("COPIAR CÓDIGO", 240, () => {
-      // Copiar el código al portapapeles
-      navigator.clipboard
-        .writeText(codigoPartida)
-        .then(() => {
-          console.log("Código copiado correctamente");
-        })
-        .catch(() => {
-          console.log("No se pudo copiar el código");
-        });
+    this.crearBoton("COPIAR CÓDIGO", centroX, 220, 180, 34, () => {
+      this.copiarCodigo();
     });
 
-    // Mostrar cantidad de jugadores
+    // Título de jugadores
     this.add
-      .text(400, 310, "JUGADORES (" + jugadores.length + "/4)", {
-        fontSize: "24px",
+      .text(centroX, 265, "AVENTUREROS", {
+        fontSize: "22px",
         color: "#f5d77a",
         fontStyle: "bold",
       })
       .setOrigin(0.5);
 
-    // Mostrar los jugadores conectados
-    jugadores.forEach((jugador, indice) => {
-      this.add
-        .text(400, 355 + indice * 45, "👤 " + jugador, {
-          fontSize: "19px",
-          color: "#ffffff",
-        })
-        .setOrigin(0.5);
-    });
+    // Texto para mostrar el número de jugadores
+    this.textoCantidad = this.add
+      .text(centroX, 290, "", {
+        fontSize: "14px",
+        color: "#d8cce8",
+      })
+      .setOrigin(0.5);
 
-    // Mostrar espacios disponibles
-    for (let i = jugadores.length; i < 4; i++) {
-      this.add
-        .text(400, 355 + i * 45, "👻 Esperando jugador...", {
-          fontSize: "17px",
-          color: "#c9b9df",
-        })
-        .setOrigin(0.5);
-    }
+    // Creamos las cuatro tarjetas de jugadores
+    this.crearTarjetasJugadores();
+
+    // Mostramos los jugadores actuales
+    this.actualizarJugadores(this.jugadores);
 
     // Botón para empezar la partida
-    this.crearBoton("EMPEZAR PARTIDA", 530, () => {
-      console.log("Iniciar partida");
+    this.crearBoton("✦  EMPEZAR PARTIDA  ✦", centroX, 515, 260, 48, () => {
+      console.log("Preparando el inicio de la partida...");
+      alert("El inicio de la partida multijugador todavía está pendiente.");
     });
 
-    // Botón para salir de la sala
-    this.crearBoton("SALIR", 580, () => {
+    // Botón para salir
+    this.crearBoton("SALIR DE LA SALA", centroX, 570, 190, 35, () => {
       this.scene.start("MenuScene");
+    });
+
+    // Escuchamos las actualizaciones de jugadores del servidor
+    this.eventoJugadores = (datos) => {
+      if (datos.codigo === this.codigoPartida) {
+        this.actualizarJugadores(datos.jugadores);
+      }
+    };
+
+    socket.on("jugadores-actualizados", this.eventoJugadores);
+
+    // Eliminamos el evento cuando abandonamos esta escena
+    this.events.once("shutdown", () => {
+      socket.off("jugadores-actualizados", this.eventoJugadores);
     });
   }
 
+  // Creamos las tarjetas de los cuatro jugadores
+  crearTarjetasJugadores() {
+    const posiciones = [
+      { x: 275, y: 355 },
+      { x: 525, y: 355 },
+      { x: 275, y: 435 },
+      { x: 525, y: 435 },
+    ];
+
+    posiciones.forEach((posicion, indice) => {
+      // Fondo de cada tarjeta
+      const fondo = this.add
+        .rectangle(posicion.x, posicion.y, 220, 62, 0x443456)
+        .setStrokeStyle(1, 0x8062a5);
+
+      // Círculo que identifica al jugador
+      const avatar = this.add.circle(
+        posicion.x - 83,
+        posicion.y,
+        15,
+        this.coloresJugadores[indice],
+      );
+
+      // Número del jugador
+      const numero = this.add
+        .text(posicion.x - 83, posicion.y, String(indice + 1), {
+          fontSize: "14px",
+          color: "#211b35",
+          fontStyle: "bold",
+        })
+        .setOrigin(0.5);
+
+      // Nombre o estado de espera
+      const nombre = this.add
+        .text(posicion.x - 60, posicion.y - 7, "Esperando...", {
+          fontSize: "14px",
+          color: "#d8cce8",
+          fontStyle: "bold",
+        })
+        .setOrigin(0, 0.5);
+
+      const estado = this.add
+        .text(posicion.x - 60, posicion.y + 13, "Plaza disponible", {
+          fontSize: "11px",
+          color: "#a99abf",
+        })
+        .setOrigin(0, 0.5);
+
+      this.elementosJugadores.push({
+        fondo,
+        avatar,
+        numero,
+        nombre,
+        estado,
+      });
+    });
+  }
+
+  // Actualizamos las tarjetas con los jugadores recibidos
+  actualizarJugadores(jugadores) {
+    this.jugadores = jugadores || [];
+
+    // Actualizamos el contador
+    this.textoCantidad.setText(
+      `(${this.jugadores.length}/4 jugadores conectados)`,
+    );
+
+    this.elementosJugadores.forEach((elementos, indice) => {
+      const jugador = this.jugadores[indice];
+
+      if (jugador) {
+        // Mostramos el nombre real del jugador
+        elementos.nombre.setText(jugador.nombre);
+
+        // Indicamos si es el anfitrión
+        elementos.estado.setText(indice === 0 ? "Anfitrión" : "Conectado");
+
+        elementos.estado.setColor("#f5d77a");
+
+        // Aplicamos el color del jugador
+        elementos.avatar.setFillStyle(this.coloresJugadores[indice]);
+
+        elementos.fondo.setFillStyle(0x594477);
+      } else {
+        // Mostramos una plaza disponible
+        elementos.nombre.setText("Esperando...");
+        elementos.estado.setText("Plaza disponible");
+        elementos.estado.setColor("#a99abf");
+
+        elementos.avatar.setFillStyle(0x65577a);
+        elementos.fondo.setFillStyle(0x443456);
+      }
+    });
+  }
+
+  // Copiamos el código de invitación
+  copiarCodigo() {
+    if (!this.codigoPartida) return;
+
+    navigator.clipboard
+      .writeText(this.codigoPartida)
+      .then(() => {
+        this.textoCodigo.setText("¡COPIADO!");
+
+        this.time.delayedCall(1200, () => {
+          this.textoCodigo.setText(this.codigoPartida);
+        });
+      })
+      .catch(() => {
+        alert("No se pudo copiar el código.");
+      });
+  }
+
   // Método reutilizable para crear botones
-  crearBoton(texto, posicionY, accion) {
-    const fondo = this.add.rectangle(400, posicionY, 230, 40, 0x594477);
+  crearBoton(texto, x, y, ancho, alto, accion) {
+    const fondo = this.add
+      .rectangle(x, y, ancho, alto, 0x594477)
+      .setStrokeStyle(1, 0xa98acb);
 
     fondo.setInteractive({ useHandCursor: true });
 
-    this.add
-      .text(400, posicionY, texto, {
-        fontSize: "17px",
+    const etiqueta = this.add
+      .text(x, y, texto, {
+        fontSize: "15px",
         color: "#ffffff",
         fontStyle: "bold",
       })
       .setOrigin(0.5);
 
-    // Efectos visuales del botón
+    // Efectos al pasar el ratón
     fondo.on("pointerover", () => {
       fondo.setFillStyle(0x8062a5);
     });
@@ -117,7 +271,18 @@ export default class SalaEsperaScene extends Phaser.Scene {
       fondo.setFillStyle(0x594477);
     });
 
-    // Ejecutar la acción
+    // Ejecutamos la acción
     fondo.on("pointerdown", accion);
+
+    return { fondo, etiqueta };
   }
 }
+
+// Comprobamos que haya al menos dos jugadores
+if (this.jugadores.length < 2) {
+  alert("Necesitas al menos 2 jugadores para comenzar.");
+  return;
+}
+
+// Permitimos comenzar con 2, 3 o 4 jugadores
+console.log("Iniciando partida con", this.jugadores.length, "jugadores");
