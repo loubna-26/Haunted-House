@@ -2,6 +2,8 @@ import Phaser from "phaser";
 import { socket } from "../../multiplayer/socket.js";
 import { navegarEscena } from "../utils/BrowserNavigation.js";
 import centrarEscenaInterfaz from "../utils/centrarEscenaInterfaz.js";
+import { obtenerAudioAmbiente } from "../audio/AudioAmbiente.js";
+import { conectarSonidosInterfaz } from "../audio/ControlSonidoGlobal.js";
 
 export default class SalaEsperaScene extends Phaser.Scene {
   constructor() {
@@ -26,6 +28,10 @@ export default class SalaEsperaScene extends Phaser.Scene {
   }
 
   create() {
+    conectarSonidosInterfaz(this);
+    this.audioAmbiente = obtenerAudioAmbiente(this.sound?.context);
+    this.audioAmbiente.cambiarAmbiente("exploracion");
+    this.audioAmbiente.iniciarMusica();
     centrarEscenaInterfaz(this);
 
     const centroX = 400;
@@ -142,6 +148,22 @@ export default class SalaEsperaScene extends Phaser.Scene {
     // Escuchamos las actualizaciones de jugadores del servidor
     this.eventoJugadores = (datos) => {
       if (datos.codigo === this.codigoPartida) {
+        const idsAnteriores = new Set(this.jugadores.map((jugador) => jugador.id));
+        const idsActuales = new Set(datos.jugadores.map((jugador) => jugador.id));
+        datos.jugadores
+          .filter((jugador) => !idsAnteriores.has(jugador.id))
+          .forEach((jugador) => {
+            this.audioAmbiente?.reproducirEfecto("jugador-entra", {
+              id: `${this.codigoPartida}:entra:${jugador.id}`,
+            });
+          });
+        this.jugadores
+          .filter((jugador) => !idsActuales.has(jugador.id))
+          .forEach((jugador) => {
+            this.audioAmbiente?.reproducirEfecto("jugador-sale", {
+              id: `${this.codigoPartida}:sale:${jugador.id}`,
+            });
+          });
         this.actualizarJugadores(datos.jugadores);
       }
     };
@@ -153,6 +175,9 @@ export default class SalaEsperaScene extends Phaser.Scene {
       // Comprobamos que sea nuestra partida
       if (datos.codigo === this.codigoPartida) {
         console.log("¡La partida ha comenzado!");
+        this.audioAmbiente?.reproducirEfecto("puerta-abre", {
+          id: `${this.codigoPartida}:inicio`,
+        });
 
         // Entramos en la mansión y enviamos todos los datos
         // necesarios para que los jugadores tengan el mismo estado

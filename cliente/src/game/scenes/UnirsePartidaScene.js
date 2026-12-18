@@ -6,6 +6,7 @@ import {
   volverEscena,
 } from "../utils/BrowserNavigation.js";
 import centrarEscenaInterfaz from "../utils/centrarEscenaInterfaz.js";
+import { conectarSonidosInterfaz } from "../audio/ControlSonidoGlobal.js";
 
 export default class UnirsePartidaScene extends Phaser.Scene {
   constructor() {
@@ -31,6 +32,7 @@ export default class UnirsePartidaScene extends Phaser.Scene {
   }
 
   create() {
+    conectarSonidosInterfaz(this);
     this.escenaCerrada = false;
     centrarEscenaInterfaz(this);
 

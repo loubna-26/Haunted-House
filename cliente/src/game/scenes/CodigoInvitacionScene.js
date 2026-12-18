@@ -6,6 +6,7 @@ import {
   volverEscena,
 } from "../utils/BrowserNavigation.js";
 import centrarEscenaInterfaz from "../utils/centrarEscenaInterfaz.js";
+import { conectarSonidosInterfaz } from "../audio/ControlSonidoGlobal.js";
 
 export default class CodigoInvitacionScene extends Phaser.Scene {
   constructor() {
@@ -32,6 +33,7 @@ export default class CodigoInvitacionScene extends Phaser.Scene {
   }
 
   create() {
+    conectarSonidosInterfaz(this);
     centrarEscenaInterfaz(this);
 
     // Título de la pantalla

@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import Player from "../entities/Player.js";
 import Ghost from "../entities/Ghost.js";
 import { obtenerAudioAmbiente } from "../audio/AudioAmbiente.js";
+import { conectarSonidosInterfaz } from "../audio/ControlSonidoGlobal.js";
 import { navegarEscena } from "../utils/BrowserNavigation.js";
 import { socket } from "../../multiplayer/socket.js";
 import mundo from "../../../../shared/gameWorld.json";
@@ -25,9 +26,11 @@ export default class MansionScene extends Phaser.Scene {
     this.marcadorPista = null;
     this.temporizadorEvento = null;
     this.alertaFantasmaActiva = false;
+    this.persecucionSonoraActiva = false;
     this.ultimoAvisoFantasma = 0;
     this.tweenAlertaFantasma = null;
     this.audioAmbiente = null;
+    this.recompensasAudioReproducidas = new Set();
     this.proximoPasoSonoro = 0;
     this.ultimaCuentaAtras = -1;
     this.avisoTiempoUnMinuto = false;
@@ -45,9 +48,11 @@ export default class MansionScene extends Phaser.Scene {
     this.reintentoEscaparHasta = 0;
     this.ultimoEnvioMovimiento = 0;
     this.alertaFantasmaActiva = false;
+    this.persecucionSonoraActiva = false;
     this.ultimoAvisoFantasma = 0;
     this.tweenAlertaFantasma = null;
     this.audioAmbiente = null;
+    this.recompensasAudioReproducidas = new Set();
     this.proximoPasoSonoro = 0;
     this.ultimaCuentaAtras = -1;
     this.avisoTiempoUnMinuto = false;
@@ -103,6 +108,7 @@ export default class MansionScene extends Phaser.Scene {
   }
 
   create() {
+    conectarSonidosInterfaz(this);
     this.camaraJuego = this.cameras.main;
     this.camaraJuego.setBackgroundColor("#211b35");
 
@@ -376,6 +382,8 @@ export default class MansionScene extends Phaser.Scene {
     this.textoTemporizador.setDepth(30);
 
     this.audioAmbiente = obtenerAudioAmbiente(this.sound?.context);
+    this.audioAmbiente.detenerMusica();
+    this.audioAmbiente.cambiarAmbiente("exploracion");
 
     this.textoProgreso = this.add.text(20, 82, "", {
       fontSize: "14px",
@@ -505,6 +513,11 @@ export default class MansionScene extends Phaser.Scene {
           llave.recogida = true;
           llave.solicitada = false;
           this.mostrarEfectoRecompensa(llave.x, llave.y);
+          if (datos.jugador?.id === socket.id && this.llavesRecogidas < 3) {
+            this.audioAmbiente?.reproducirEfecto("llave", {
+              id: `${this.codigoPartida}:llave:${indice}`,
+            });
+          }
 
           if (llave.pista) {
             llave.pista.destroy();
@@ -521,6 +534,10 @@ export default class MansionScene extends Phaser.Scene {
       console.log("Llaves compartidas:", this.llavesRecogidas, "/3");
 
       if (this.llavesRecogidas === 3) {
+        this.audioAmbiente?.reproducirEfecto("llaves-completas", {
+          id: `${this.codigoPartida}:llaves-completas`,
+        });
+        this.audioAmbiente?.cambiarAmbiente("suspense");
         this.mostrarNotificacion("¡Todas las llaves están recogidas!");
       }
     };
@@ -547,6 +564,12 @@ export default class MansionScene extends Phaser.Scene {
       });
       if (objetoRecogido) {
         this.mostrarEfectoRecompensa(objetoRecogido.x, objetoRecogido.y);
+        if (datos.jugador?.id === socket.id) {
+          this.audioAmbiente?.reproducirEfecto(
+            datos.tipo === "pocion" ? "pocion" : "objeto",
+            { id: `${this.codigoPartida}:objeto:${objetoRecogido.id}` },
+          );
+        }
       }
 
       this.objetos = (datos.objetos || []).map((objeto) => ({
@@ -573,6 +596,11 @@ export default class MansionScene extends Phaser.Scene {
 
     this.recibirObjetoUsado = (datos) => {
       this.mostrarNotificacion(datos.mensaje);
+      if (datos.jugador?.id === socket.id) {
+        this.audioAmbiente?.reproducirEfecto("humo", {
+          id: `${this.codigoPartida}:objeto-usado:${datos.jugador.id}`,
+        });
+      }
       const jugadorActualizado = datos.jugador;
       const jugadores = (this.progresoPartida.jugadores || []).map((jugador) =>
         jugador.id === jugadorActualizado.id
@@ -652,6 +680,14 @@ export default class MansionScene extends Phaser.Scene {
     this.recibirDano = (datos) => {
       this.mostrarNotificacion(datos.mensaje);
 
+      if (datos.id === socket.id) {
+        this.audioAmbiente?.reproducirEfecto(
+          datos.eliminado ? "eliminacion" : "ataque",
+          { id: `${this.codigoPartida}:daño:${datos.id}:${datos.vidas}` },
+        );
+        if (datos.eliminado) this.audioAmbiente?.cambiarAmbiente("suspense");
+      }
+
       if (datos.id === socket.id && datos.eliminado) {
         this.mostrarModoEspectador();
       }
@@ -664,6 +700,9 @@ export default class MansionScene extends Phaser.Scene {
       this.mostrarNotificacion(datos.mensaje);
 
       if (datos.jugadores) {
+        this.audioAmbiente?.reproducirEfecto("jugador-sale", {
+          id: `${this.codigoPartida}:sale:${datos.jugadores.length}:${datos.nombre}`,
+        });
         const idsActuales = datos.jugadores.map((jugador) => jugador.id);
 
         this.jugadoresVisuales.forEach((personaje, id) => {
@@ -687,6 +726,10 @@ export default class MansionScene extends Phaser.Scene {
       this.partidaTerminada = true;
 
       const soyGanador = datos.ganador?.id === socket.id;
+      this.audioAmbiente?.detenerMusica();
+      this.audioAmbiente?.reproducirEfecto(soyGanador ? "victoria" : "derrota", {
+        id: `${this.codigoPartida}:resultado:${datos.ganador?.id || datos.motivo}`,
+      });
 
       if (soyGanador) {
         this.mostrarResultadoPartida(
@@ -875,6 +918,7 @@ export default class MansionScene extends Phaser.Scene {
   }
 
   mostrarRecompensas(recompensas = []) {
+    let idRecompensaSonora = null;
     recompensas
       .filter((recompensa) => recompensa.jugadorId === socket.id)
       .forEach((recompensa) => {
@@ -884,7 +928,19 @@ export default class MansionScene extends Phaser.Scene {
         this.mostrarNotificacion(
           `${recompensa.motivo}: +${recompensa.puntos} puntos · +${recompensa.xp} XP${subida}`,
         );
+        if (recompensa.motivo !== "Llave encontrada") {
+          const clave = `${this.codigoPartida}:${recompensa.jugadorId}:${recompensa.motivo}`;
+          if (!this.recompensasAudioReproducidas.has(clave)) {
+            this.recompensasAudioReproducidas.add(clave);
+            idRecompensaSonora ||= clave;
+          }
+        }
       });
+    if (idRecompensaSonora) {
+      this.audioAmbiente?.reproducirEfecto("recompensa", {
+        id: idRecompensaSonora,
+      });
+    }
   }
 
   mostrarEfectoRecompensa(x, y) {
@@ -900,43 +956,19 @@ export default class MansionScene extends Phaser.Scene {
       onComplete: () => anillo.destroy(),
     });
 
-    this.reproducirTono(620, 880, 0.18, 0.08);
-  }
-
-  reproducirTono(frecuenciaInicio, frecuenciaFin, duracion, volumenMaximo) {
-    if (!this.audioAmbiente?.activo) return;
-
-    const contexto = this.sound?.context;
-    if (!contexto || contexto.state !== "running") return;
-
-    const oscilador = contexto.createOscillator();
-    const volumen = contexto.createGain();
-    const ahora = contexto.currentTime;
-    oscilador.type = "sine";
-    oscilador.frequency.setValueAtTime(frecuenciaInicio, ahora);
-    oscilador.frequency.exponentialRampToValueAtTime(
-      frecuenciaFin,
-      ahora + duracion * 0.65,
-    );
-    volumen.gain.setValueAtTime(0.0001, ahora);
-    volumen.gain.exponentialRampToValueAtTime(
-      volumenMaximo,
-      ahora + duracion * 0.12,
-    );
-    volumen.gain.exponentialRampToValueAtTime(0.0001, ahora + duracion);
-    oscilador.connect(volumen);
-    volumen.connect(contexto.destination);
-    oscilador.start(ahora);
-    oscilador.stop(ahora + duracion);
   }
 
   actualizarAlertaFantasma(time) {
     if (!this.jugador || !this.fantasma) return;
     if (this.jugador.eliminado) {
       this.alertaFantasmaActiva = false;
+      this.persecucionSonoraActiva = false;
       this.tweenAlertaFantasma?.stop();
       this.tweenAlertaFantasma = null;
       this.textoAlertaFantasma.setAlpha(1).setVisible(false);
+      this.audioAmbiente?.cambiarAmbiente(
+        this.llavesRecogidas === 3 ? "suspense" : "exploracion",
+      );
       return;
     }
 
@@ -948,6 +980,20 @@ export default class MansionScene extends Phaser.Scene {
     );
 
     if (distancia <= mundo.ghostDetectionRadius) {
+      const enPersecucion = distancia <= mundo.ghostDetectionRadius * 0.55;
+      this.audioAmbiente?.cambiarAmbiente(
+        enPersecucion ? "persecucion" : "suspense",
+      );
+      if (enPersecucion && !this.persecucionSonoraActiva) {
+        this.audioAmbiente?.reproducirEfecto("fantasma-risa", {
+          cooldownMs: 15000,
+        });
+      } else if (!enPersecucion && !this.alertaFantasmaActiva) {
+        this.audioAmbiente?.reproducirEfecto("fantasma-movimiento", {
+          cooldownMs: 12000,
+        });
+      }
+      this.persecucionSonoraActiva = enPersecucion;
       if (!this.alertaFantasmaActiva) {
         this.alertaFantasmaActiva = true;
         this.textoAlertaFantasma.setVisible(true);
@@ -958,6 +1004,13 @@ export default class MansionScene extends Phaser.Scene {
           yoyo: true,
           repeat: -1,
         });
+        this.audioAmbiente?.reproducirEfecto("fantasma-aparece", {
+          cooldownMs: 8000,
+        });
+      }
+
+      if (enPersecucion) {
+        this.audioAmbiente?.reproducirEfecto("latido", { cooldownMs: 2400 });
       }
 
       if (!this.ultimoAvisoFantasma || time - this.ultimoAvisoFantasma >= 6000) {
@@ -977,6 +1030,12 @@ export default class MansionScene extends Phaser.Scene {
       this.tweenAlertaFantasma = null;
       this.textoAlertaFantasma.setAlpha(1).setVisible(false);
     }
+    if (distancia > mundo.ghostDetectionRadius) {
+      this.persecucionSonoraActiva = false;
+      this.audioAmbiente?.cambiarAmbiente(
+        this.llavesRecogidas === 3 ? "suspense" : "exploracion",
+      );
+    }
   }
 
   mostrarEventoMansion(evento) {
@@ -992,6 +1051,17 @@ export default class MansionScene extends Phaser.Scene {
     this.marcadorPista = null;
 
     this.mostrarNotificacion(evento.mensaje);
+    const efectosEvento = {
+      "apagón": "apagón",
+      niebla: "niebla",
+      "pista-llave": "pista-llave",
+    };
+    const efecto = efectosEvento[evento.tipo];
+    if (efecto) {
+      this.audioAmbiente?.reproducirEfecto(efecto, {
+        id: `${this.codigoPartida}:evento:${evento.id}`,
+      });
+    }
 
     if (evento.tipo === "apagón" || evento.tipo === "niebla") {
       const oscuro = evento.tipo === "apagón";

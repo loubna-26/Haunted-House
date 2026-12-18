@@ -1,5 +1,7 @@
 import Phaser from "phaser";
 import { navegarEscena } from "../utils/BrowserNavigation.js";
+import { conectarSonidosInterfaz } from "../audio/ControlSonidoGlobal.js";
+import { obtenerAudioAmbiente } from "../audio/AudioAmbiente.js";
 
 export default class MenuScene extends Phaser.Scene {
   constructor() {
@@ -7,6 +9,10 @@ export default class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    conectarSonidosInterfaz(this);
+    const audioAmbiente = obtenerAudioAmbiente(this.sound?.context);
+    audioAmbiente.cambiarAmbiente("exploracion");
+    audioAmbiente.iniciarMusica();
     // Fondo del menú
     this.cameras.main.setBackgroundColor("#211b35");
 

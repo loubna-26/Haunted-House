@@ -1,5 +1,7 @@
 import Phaser from "phaser";
-import crearControlSonidoGlobal from "../audio/ControlSonidoGlobal.js";
+import crearControlSonidoGlobal, {
+  conectarSonidosInterfaz,
+} from "../audio/ControlSonidoGlobal.js";
 import { navegarEscena } from "../utils/BrowserNavigation.js";
 
 const interpolarColor = (colorInicio, colorFin, progreso) => {
@@ -34,6 +36,7 @@ export default class WelcomeScene extends Phaser.Scene {
   }
 
   create() {
+    conectarSonidosInterfaz(this);
     this.cameras.main.setBackgroundColor("#151327");
     this.fondo = this.add.graphics().setDepth(0);
     this.crearCasa();
@@ -428,18 +431,35 @@ export default class WelcomeScene extends Phaser.Scene {
   crearControlSonido() {
     this.controlSonido = crearControlSonidoGlobal(this.sound?.context);
     this.audioAmbiente = this.controlSonido.audio;
+    this.audioAmbiente.cambiarAmbiente("exploracion");
+    if (!this.audioAmbiente.preferencias.silenciado) {
+      this.audioAmbiente
+        .activar()
+        .then(() => this.controlSonido?.actualizar())
+        .catch((error) => {
+          console.warn(
+            "El navegador requiere una interacción para reproducir la música:",
+            error,
+          );
+        });
+    }
   }
 
   iniciarJuego() {
     if (this.iniciando) return;
     this.iniciando = true;
     this.fondoBoton.disableInteractive();
-    this.audioAmbiente
-      ?.activar()
-      .then(() => this.controlSonido?.actualizar())
-      .catch((error) => {
-        console.error("No se pudo activar el sonido al iniciar el juego:", error);
-      });
+    if (!this.audioAmbiente?.preferencias.silenciado) {
+      this.audioAmbiente
+        ?.activar()
+        .then(() => this.controlSonido?.actualizar())
+        .catch((error) => {
+          console.error(
+            "No se pudo activar el sonido al iniciar el juego:",
+            error,
+          );
+        });
+    }
 
     this.tweens.add({
       targets: this.botonInicio,

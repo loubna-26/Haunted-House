@@ -38,6 +38,73 @@ body {
   cursor: pointer;
 }
 
-#control-sonido-juego:disabled {
+#control-sonido-ajustes {
+  position: absolute;
+  top: 14px;
+  right: 70px;
+  z-index: 10001;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #b58b55;
+  border-radius: 8px;
+  background: #40334e;
+  color: #ffe6a0;
+  font-size: 23px;
+  cursor: pointer;
+}
+
+#control-sonido-juego:disabled,
+#control-sonido-ajustes:disabled {
   cursor: wait;
+}
+
+#control-sonido-panel {
+  position: absolute;
+  top: 70px;
+  right: 14px;
+  z-index: 10002;
+  width: min(290px, calc(100vw - 28px));
+  padding: 18px;
+  border: 1px solid #b58b55;
+  border-radius: 8px;
+  background: #302442;
+  color: #f3e5c8;
+  font-family: Georgia, serif;
+  box-shadow: 0 8px 26px rgb(0 0 0 / 40%);
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
+}
+
+#control-sonido-panel[hidden] {
+  display: none;
+}
+
+#control-sonido-panel h2 {
+  margin-bottom: 12px;
+  color: #f5d77a;
+  font-size: 16px;
+}
+
+.control-sonido-volumen {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 10px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.control-sonido-volumen input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #f5d77a;
+}
+
+#control-sonido-panel > button {
+  margin-top: 6px;
+  padding: 7px 12px;
+  border: 1px solid #b58b55;
+  border-radius: 5px;
+  background: #594477;
+  color: #fff;
+  cursor: pointer;
 }

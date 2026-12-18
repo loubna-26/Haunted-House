@@ -2,6 +2,8 @@ import Phaser from "phaser";
 import { volverEscena } from "../utils/BrowserNavigation.js";
 import Player from "../entities/Player.js";
 import mundo from "../../../../shared/gameWorld.json";
+import { obtenerAudioAmbiente } from "../audio/AudioAmbiente.js";
+import { conectarSonidosInterfaz } from "../audio/ControlSonidoGlobal.js";
 
 export default class ExplorarMansionScene extends Phaser.Scene {
   constructor() {
@@ -29,6 +31,9 @@ export default class ExplorarMansionScene extends Phaser.Scene {
   }
 
   create() {
+    conectarSonidosInterfaz(this);
+    this.audioAmbiente = obtenerAudioAmbiente(this.sound?.context);
+    this.audioAmbiente.detenerMusica();
     this.jugador = null;
 
     // ======================================

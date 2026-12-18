@@ -56,21 +56,29 @@ confirmado por el servidor.
 - Se generan una poción (recupera una vida, hasta el máximo de tres) y una
   bomba de humo de un solo uso (ralentiza al fantasma durante nueve segundos;
   se activa con ESPACIO). El servidor valida proximidad, disponibilidad y uso.
-- Recoger llaves u objetos produce un efecto visual y un breve tono sintetizado
-  cuando el navegador permite audio.
 - El ambiente sonoro usa el bucle original
-  `cliente/public/assets/audio/ambience/haunted-house-loop.wav` y continúa al
-  navegar entre pantallas. El control de altavoz permite silenciarlo o
-  reactivarlo; el botón de inicio desbloquea el audio cuando el navegador
-  requiere una interacción. Los pasos, avisos del fantasma y recompensas
-  usan Web Audio. No se añaden dependencias.
+  `cliente/public/assets/audio/ambience/haunted-house.mp3`. Suena en la portada,
+  el menú y la sala de espera; se detiene al entrar en cualquiera de las
+  escenas de la mansión y al terminar la partida. Al volver al menú se reanuda.
+  El control global permite silenciarlo y abrir ajustes independientes para
+  volumen general, música y efectos; los valores se guardan en `localStorage`.
+- Los pasos, las llaves, objetos, avisos y persecuciones del fantasma, eventos
+  de la mansión, recompensas, botones, daño y resultado final usan efectos
+  sintetizados con Web Audio. Se reproducen localmente al recibir los eventos
+  existentes de Socket.IO, sin enviar audio por la red.
+- Durante la partida solo suenan efectos; los cambios de ambiente del fantasma
+  no reactivan la música. Al terminar se reproduce una señal sintetizada de
+  victoria o derrota sin reanudarla. Los navegadores que bloquean la
+  reproducción automática requieren una interacción para activar el audio.
+  No se añaden dependencias.
 - Al terminar, se muestra la duración, las llaves, las misiones, los puntos,
   la XP, el nivel de sesión y los logros.
 
 La XP y los niveles son por partida y se guardan únicamente en la memoria del
-servidor; no hay cuentas ni persistencia entre partidas o reinicios. La música
-melódica y otros efectos de sonido, además de objetos especiales adicionales,
-siguen pendientes y no se presentan como funcionalidades implementadas.
+servidor; no hay cuentas ni persistencia entre partidas o reinicios. El único
+archivo de audio disponible es el bucle ambiental. Las señales sintetizadas
+son efectos provisionales, no grabaciones; faltan pistas musicales separadas y
+grabaciones profesionales de efectos.
 
 ## Preparación y ejecución
 
