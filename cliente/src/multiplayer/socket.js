@@ -1,9 +1,15 @@
 // Importamos Socket.IO Client para conectar el juego con el servidor
 import { io } from "socket.io-client";
 
+// Dirección del servidor según el entorno
+const URL_SERVIDOR = import.meta.env.PROD
+  ? "https://haunted-house-eg9d.onrender.com"
+  : "http://localhost:3000";
+
 // Creamos la conexión con nuestro servidor
-export const socket = io("http://localhost:3000", {
+export const socket = io(URL_SERVIDOR, {
   autoConnect: true,
+  transports: ["websocket", "polling"],
 });
 
 // Detectamos cuando la conexión se establece correctamente
