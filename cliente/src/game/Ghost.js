@@ -90,6 +90,33 @@ export default class Ghost {
     }
   }
 
+  actualizarRemoto(datos) {
+    if (!Number.isFinite(datos?.x) || !Number.isFinite(datos?.y)) return;
+
+    this.sprite.setPosition(datos.x, datos.y);
+
+    const direccionesValidas = ["abajo", "izquierda", "derecha", "arriba"];
+    const direccion = direccionesValidas.includes(datos.direccion)
+      ? datos.direccion
+      : this.direccion;
+
+    if (datos.moviendose) {
+      this.cambiarAnimacion(direccion);
+      return;
+    }
+
+    this.sprite.anims.stop();
+    const inicioFrame = {
+      abajo: 0,
+      izquierda: 4,
+      derecha: 8,
+      arriba: 12,
+    }[direccion];
+    this.sprite.setFrame(inicioFrame);
+    this.direccion = direccion;
+    this.animacionActual = null;
+  }
+
   // ======================================
   // ACTUALIZAR EL MOVIMIENTO
   // ======================================

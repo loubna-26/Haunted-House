@@ -8,6 +8,7 @@ export default class SalaEsperaScene extends Phaser.Scene {
     // Guardamos los datos recibidos del servidor
     this.codigoPartida = "";
     this.jugadores = [];
+    this.posicionesLlaves = [];
 
     // Colores para distinguir a los jugadores
     this.coloresJugadores = [0xb58be8, 0x75c9c0, 0xe9a46c, 0xe58ba8];
@@ -15,10 +16,11 @@ export default class SalaEsperaScene extends Phaser.Scene {
     this.elementosJugadores = [];
   }
 
-  // Recibimos los datos enviados desde CrearPartidaScene
+  // Recibimos los datos enviados desde las otras escenas
   init(datos) {
     this.codigoPartida = datos.codigo || "";
     this.jugadores = datos.jugadores || [];
+    this.posicionesLlaves = datos.posicionesLlaves || [];
   }
 
   create() {
@@ -108,13 +110,28 @@ export default class SalaEsperaScene extends Phaser.Scene {
     this.actualizarJugadores(this.jugadores);
 
     // Botón para empezar la partida
-    this.crearBoton("✦  EMPEZAR PARTIDA  ✦", centroX, 515, 260, 48, () => {
-      console.log("Preparando el inicio de la partida...");
-      alert("El inicio de la partida multijugador todavía está pendiente.");
+    this.crearBoton("✦ EMPEZAR PARTIDA ✦", centroX, 515, 260, 48, () => {
+      // Comprobamos que haya al menos dos jugadores
+      if (this.jugadores.length < 2) {
+        alert("Necesitas al menos 2 jugadores para comenzar.");
+        return;
+      }
+
+      // Comprobamos que no haya más de cuatro jugadores
+      if (this.jugadores.length > 4) {
+        alert("El máximo permitido es de 4 jugadores.");
+        return;
+      }
+
+      // Enviamos la petición al servidor
+      socket.emit("iniciar-partida", {
+        codigo: this.codigoPartida,
+      });
     });
 
     // Botón para salir
     this.crearBoton("SALIR DE LA SALA", centroX, 570, 190, 35, () => {
+      socket.emit("salir-partida");
       this.scene.start("MenuScene");
     });
 
@@ -127,9 +144,38 @@ export default class SalaEsperaScene extends Phaser.Scene {
 
     socket.on("jugadores-actualizados", this.eventoJugadores);
 
-    // Eliminamos el evento cuando abandonamos esta escena
+    // Escuchamos cuando el servidor inicia la partida
+    this.eventoPartidaIniciada = (datos) => {
+      // Comprobamos que sea nuestra partida
+      if (datos.codigo === this.codigoPartida) {
+        console.log("¡La partida ha comenzado!");
+
+        // Entramos en la mansión y enviamos todos los datos
+        // necesarios para que los jugadores tengan el mismo estado
+        this.scene.start("MansionScene", {
+          codigo: datos.codigo,
+          jugadores: datos.jugadores,
+          llaves: datos.llaves,
+
+          // Posiciones aleatorias de las tres llaves
+          posicionesLlaves: datos.posicionesLlaves || [],
+          fantasma: datos.fantasma || null,
+        });
+      }
+    };
+
+    socket.on("partida-iniciada", this.eventoPartidaIniciada);
+
+    this.eventoErrorPartida = (datos) => {
+      alert(datos?.mensaje || "No se pudo completar la acción de la sala.");
+    };
+    socket.on("error-partida", this.eventoErrorPartida);
+
+    // Eliminamos los eventos cuando abandonamos esta escena
     this.events.once("shutdown", () => {
       socket.off("jugadores-actualizados", this.eventoJugadores);
+      socket.off("partida-iniciada", this.eventoPartidaIniciada);
+      socket.off("error-partida", this.eventoErrorPartida);
     });
   }
 
@@ -165,7 +211,7 @@ export default class SalaEsperaScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
 
-      // Nombre o estado de espera
+      // Nombre del jugador
       const nombre = this.add
         .text(posicion.x - 60, posicion.y - 7, "Esperando...", {
           fontSize: "14px",
@@ -174,6 +220,7 @@ export default class SalaEsperaScene extends Phaser.Scene {
         })
         .setOrigin(0, 0.5);
 
+      // Estado y personaje del jugador
       const estado = this.add
         .text(posicion.x - 60, posicion.y + 13, "Plaza disponible", {
           fontSize: "11px",
@@ -181,6 +228,7 @@ export default class SalaEsperaScene extends Phaser.Scene {
         })
         .setOrigin(0, 0.5);
 
+      // Guardamos todos los elementos de la tarjeta
       this.elementosJugadores.push({
         fondo,
         avatar,
@@ -207,13 +255,25 @@ export default class SalaEsperaScene extends Phaser.Scene {
         // Mostramos el nombre real del jugador
         elementos.nombre.setText(jugador.nombre);
 
-        // Indicamos si es el anfitrión
-        elementos.estado.setText(indice === 0 ? "Anfitrión" : "Conectado");
+        // Identificamos el personaje elegido
+        const personaje =
+          jugador.tipo === "chica"
+            ? "👧 Chica"
+            : jugador.tipo === "chico"
+              ? "👦 Chico"
+              : "Personaje";
+
+        // Indicamos si es el anfitrión y mostramos su personaje
+        const rol = indice === 0 ? "Anfitrión" : "Conectado";
+
+        elementos.estado.setText(`${rol} · ${personaje}`);
 
         elementos.estado.setColor("#f5d77a");
 
         // Aplicamos el color del jugador
-        elementos.avatar.setFillStyle(this.coloresJugadores[indice]);
+        elementos.avatar.setFillStyle(
+          jugador.color ?? this.coloresJugadores[indice],
+        );
 
         elementos.fondo.setFillStyle(0x594477);
       } else {
@@ -254,7 +314,7 @@ export default class SalaEsperaScene extends Phaser.Scene {
 
     fondo.setInteractive({ useHandCursor: true });
 
-    const etiqueta = this.add
+    this.add
       .text(x, y, texto, {
         fontSize: "15px",
         color: "#ffffff",
@@ -274,15 +334,6 @@ export default class SalaEsperaScene extends Phaser.Scene {
     // Ejecutamos la acción
     fondo.on("pointerdown", accion);
 
-    return { fondo, etiqueta };
+    return fondo;
   }
 }
-
-// Comprobamos que haya al menos dos jugadores
-if (this.jugadores.length < 2) {
-  alert("Necesitas al menos 2 jugadores para comenzar.");
-  return;
-}
-
-// Permitimos comenzar con 2, 3 o 4 jugadores
-console.log("Iniciando partida con", this.jugadores.length, "jugadores");

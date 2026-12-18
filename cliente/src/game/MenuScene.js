@@ -40,8 +40,9 @@ export default class MenuScene extends Phaser.Scene {
       this.scene.start("ComoJugarScene");
     });
 
+    // Ahora utilizamos una escena independiente para explorar
     this.crearBoton("EXPLORAR MANSIÓN", () => {
-      this.scene.start("MansionScene");
+      this.scene.start("ExplorarMansionScene");
     });
 
     this.mensajeInferior = this.add
@@ -103,30 +104,23 @@ export default class MenuScene extends Phaser.Scene {
     const ancho = this.scale.width;
     const alto = this.scale.height;
 
-    // Centro de la pantalla
     const centroX = ancho / 2;
 
-    // Limitamos el ancho de los botones
     const anchoBoton = Math.min(380, ancho * 0.75);
 
-    // Calculamos el tamaño de los textos
     const tamTitulo = Phaser.Math.Clamp(ancho * 0.065, 28, 58);
 
     const tamSubtitulo = Phaser.Math.Clamp(ancho * 0.025, 13, 22);
 
-    // Calculamos las posiciones verticales
     const espacioTitulo = alto * 0.14;
     const espacioSubtitulo = alto * 0.22;
 
-    // Título
     this.titulo.setPosition(centroX, espacioTitulo).setFontSize(tamTitulo);
 
-    // Subtítulo
     this.subtitulo
       .setPosition(centroX, espacioSubtitulo)
       .setFontSize(tamSubtitulo);
 
-    // Calculamos el espacio disponible para los botones
     const inicioBotones = alto * 0.36;
     const espacioBotones = Math.min(78, alto * 0.115);
 
@@ -134,7 +128,6 @@ export default class MenuScene extends Phaser.Scene {
 
     const tamTextoBoton = Phaser.Math.Clamp(ancho * 0.024, 12, 21);
 
-    // Colocamos los cuatro botones
     this.botones.forEach((boton, indice) => {
       const posicionY = inicioBotones + indice * espacioBotones;
 
@@ -145,7 +138,6 @@ export default class MenuScene extends Phaser.Scene {
       boton.etiqueta.setPosition(centroX, posicionY).setFontSize(tamTextoBoton);
     });
 
-    // Mensaje inferior
     this.mensajeInferior
       .setPosition(centroX, alto * 0.91)
       .setFontSize(Phaser.Math.Clamp(ancho * 0.02, 11, 17));

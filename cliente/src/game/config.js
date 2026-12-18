@@ -2,7 +2,7 @@ import Phaser from "phaser";
 
 // Configuración general del videojuego
 const config = {
-  type: Phaser.AUTO,
+  type: Phaser.CANVAS,
 
   // El juego ocupará todo el espacio disponible
   scale: {

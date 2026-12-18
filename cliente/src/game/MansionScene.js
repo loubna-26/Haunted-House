@@ -1,410 +1,715 @@
 import Phaser from "phaser";
 import Player from "./Player.js";
 import Ghost from "./Ghost.js";
+import { socket } from "../multiplayer/socket.js";
+import mundo from "../../../shared/gameWorld.json";
 
 export default class MansionScene extends Phaser.Scene {
   constructor() {
     super("MansionScene");
+
+    this.codigoPartida = "";
+    this.jugadoresPartida = [];
+    this.otrosJugadores = new Map();
+    this.mansion = null;
+    this.jugadoresVisuales = new Map();
+    this.escalaCamara = 1;
+    this.confirmacionAbierta = false;
+    this.modoEspectador = false;
+    this.llavesEstado = [false, false, false];
+    this.reintentoEscaparHasta = 0;
   }
 
-  // ======================================
-  // CARGAR LOS RECURSOS
-  // ======================================
+  init(datos) {
+    this.codigoPartida = datos.codigo || "";
+    this.jugadoresPartida = datos.jugadores || [];
+    this.jugador = null;
+    this.fantasma = null;
+    this.confirmacionAbierta = false;
+    this.modoEspectador = false;
+    this.partidaTerminada = false;
+    this.reintentoEscaparHasta = 0;
+    this.ultimoEnvioMovimiento = 0;
+
+    // Recibimos el estado compartido de las llaves
+    this.llavesEstado = datos.llaves || [false, false, false];
+
+    // Recibimos las posiciones aleatorias generadas por el servidor
+    this.posicionesLlaves = datos.posicionesLlaves || [];
+    this.estadoFantasma = datos.fantasma || null;
+
+    console.log("Código de partida:", this.codigoPartida);
+    console.log("Jugadores:", this.jugadoresPartida);
+    console.log("Posiciones de las llaves:", this.posicionesLlaves);
+  }
 
   preload() {
-    // Cargamos la imagen de la mansión
     this.load.image("mansion", "/assets/maps/mansion-reference.png");
 
-    // Cargamos el spritesheet de la chica
-    this.load.spritesheet("chica", "/assets/characters/player-girl.png", {
+    this.load.spritesheet("chica", "/assets/images/characters/player-girl.png", {
       frameWidth: 313,
       frameHeight: 313,
     });
 
-    // Cargamos el spritesheet del fantasma
-    this.load.spritesheet("ghost-direcciones", "/assets/characters/ghst.png", {
+    this.load.spritesheet("chico", "/assets/images/characters/player-boy.png", {
+      frameWidth: 313,
+      frameHeight: 313,
+    });
+
+    this.load.spritesheet("ghost-direcciones", "/assets/images/enemies/ghst.png", {
       frameWidth: 443,
       frameHeight: 221,
     });
   }
 
-  // ======================================
-  // CREAR LA ESCENA
-  // ======================================
-
   create() {
-    const ancho = this.scale.width;
-    const alto = this.scale.height;
+    this.camaraJuego = this.cameras.main;
+    this.camaraJuego.setBackgroundColor("#211b35");
 
-    // Fondo de la escena
-    this.cameras.main.setBackgroundColor("#211b35");
-
-    // Cargamos la imagen de la mansión
-    const mansion = this.add.image(0, 0, "mansion");
-    mansion.setOrigin(0, 0);
-
-    // Calculamos la escala para mantener las proporciones
-    const escala = Math.min(ancho / mansion.width, alto / mansion.height);
-
-    mansion.setScale(escala);
-
-    // Centramos la mansión en la pantalla
-    mansion.setPosition(
-      (ancho - mansion.displayWidth) / 2,
-      (alto - mansion.displayHeight) / 2,
+    this.camaraInterfaz = this.cameras.add(
+      0,
+      0,
+      this.scale.width,
+      this.scale.height,
     );
 
-    // ======================================
-    // COLISIONES DE LA MANSIÓN
-    // ======================================
+    this.camaraInterfaz.setName("camaraInterfaz");
+    this.camaraInterfaz.setZoom(1);
+    this.camaraInterfaz.setScroll(0, 0);
 
-    this.colisiones = [];
+    this.mansion = this.add.image(0, 0, "mansion");
+    this.mansion.setOrigin(0, 0);
+    this.mansion.setDepth(0);
 
-    // Función para crear obstáculos invisibles
-    const crearColision = (x, y, ancho, alto) => {
-      const obstaculo = new Phaser.Geom.Rectangle(
-        mansion.x + x * escala,
-        mansion.y + y * escala,
-        ancho * escala,
-        alto * escala,
-      );
+    this.anchoMapa = this.mansion.width;
+    this.altoMapa = this.mansion.height;
 
-      this.colisiones.push(obstaculo);
-    };
+    this.ajustarVista();
+    this.escucharCambiosPantalla();
 
-    // HABITACIÓN DEL PIANO
-    crearColision(745, 95, 140, 115);
+    // COLISIONES
+    this.colisiones = mundo.collisions.map(
+      ({ x, y, width, height }) =>
+        new Phaser.Geom.Rectangle(x, y, width, height),
+    );
 
-    // DORMITORIO
-    crearColision(1175, 35, 155, 155);
-    crearColision(1340, 155, 55, 55);
-
-    // SALÓN
-    crearColision(165, 415, 85, 75);
-    crearColision(290, 415, 90, 75);
-    crearColision(245, 450, 65, 50);
-    crearColision(205, 335, 145, 65);
-
-    // COMEDOR CENTRAL
-    crearColision(660, 475, 215, 90);
-
-    // COCINA
-    crearColision(1170, 305, 190, 65);
-    crearColision(1190, 440, 145, 80);
-
-    // ALMACÉN
-    crearColision(175, 650, 90, 110);
-    crearColision(135, 650, 40, 100);
-    crearColision(250, 735, 180, 90);
+    this.limites = { ...mundo.playerBounds };
 
     // ======================================
-    // LÍMITES DE MOVIMIENTO
-    // ======================================
-
-    this.limites = {
-      izquierda: mansion.x + 30,
-      derecha: mansion.x + mansion.displayWidth - 30,
-      arriba: mansion.y + 30,
-      abajo: mansion.y + mansion.displayHeight - 30,
-    };
-
-    // ======================================
-    // MOSTRAR COLISIONES TEMPORALMENTE
-    // ======================================
-
-    this.debugColisiones = this.add.graphics();
-
-    this.debugColisiones.lineStyle(2, 0xff0000, 1);
-    this.debugColisiones.fillStyle(0xff0000, 0.25);
-
-    this.colisiones.forEach((obstaculo) => {
-      this.debugColisiones.fillRect(
-        obstaculo.x,
-        obstaculo.y,
-        obstaculo.width,
-        obstaculo.height,
-      );
-
-      this.debugColisiones.strokeRect(
-        obstaculo.x,
-        obstaculo.y,
-        obstaculo.width,
-        obstaculo.height,
-      );
-    });
-
-    this.debugColisiones.setDepth(20);
-
-    // ======================================
-    // PISTAS MÁGICAS DE LAS LLAVES
+    // LLAVES COMPARTIDAS Y ALEATORIAS
     // ======================================
 
     this.llaves = [];
 
-    // Creamos un pequeño brillo mágico
-    const crearLlave = (x, y) => {
-      // Calculamos la posición dentro de la mansión
-      const posicionX = mansion.x + x * escala;
-      const posicionY = mansion.y + y * escala;
+    // Método para crear visualmente una llave
+    const crearLlave = (x, y, indice) => {
+      const luz = this.add.container(x, y);
 
-      // Creamos un contenedor para los efectos
-      const luz = this.add.container(posicionX, posicionY);
+      // Creamos el efecto luminoso
+      const halo = this.add.circle(0, 0, 31, 0xffd76a, 0.28);
+      const insignia = this.add
+        .circle(0, 0, 20, 0x302442, 0.96)
+        .setStrokeStyle(3, 0xffe6a0, 1);
+      const icono = this.add.graphics();
 
-      // Halo dorado exterior
-      const halo = this.add.circle(0, 0, 17, 0xffd76a, 0.12);
+      icono.lineStyle(4, 0xffd04c, 1);
+      icono.strokeCircle(-6, -6, 7);
+      icono.lineStyle(4, 0xffffc4, 1);
+      icono.beginPath();
+      icono.moveTo(-1, -1);
+      icono.lineTo(11, 11);
+      icono.strokePath();
+      icono.beginPath();
+      icono.moveTo(3, 4);
+      icono.lineTo(0, 7);
+      icono.moveTo(8, 9);
+      icono.lineTo(5, 12);
+      icono.strokePath();
 
-      // Brillo central
-      const centro = this.add.circle(0, 0, 7, 0xffe6a0, 0.35);
-
-      // Partículas pequeñas alrededor del brillo
+      // Partículas decorativas
       const particula1 = this.add.circle(-13, -9, 2, 0xffdf80, 0.7);
       const particula2 = this.add.circle(12, -11, 2, 0xffdf80, 0.6);
       const particula3 = this.add.circle(10, 12, 2, 0xffdf80, 0.7);
       const particula4 = this.add.circle(-11, 13, 1.5, 0xffdf80, 0.6);
 
-      // Añadimos todos los elementos al contenedor
-      luz.add([halo, centro, particula1, particula2, particula3, particula4]);
+      luz.add([
+        halo,
+        insignia,
+        icono,
+        particula1,
+        particula2,
+        particula3,
+        particula4,
+      ]);
 
-      // Colocamos el efecto por encima del mapa
       luz.setDepth(6);
 
-      // Animación suave del brillo
+      // Animación del brillo
       this.tweens.add({
         targets: luz,
-        alpha: 0.4,
-        scale: 1.25,
+        alpha: 0.7,
+        scale: 1.15,
         duration: 1500,
         yoyo: true,
         repeat: -1,
         ease: "Sine.easeInOut",
       });
 
-      // Guardamos la información de la llave
+      // Comprobamos si la llave ya se recogió
+      const recogida = Boolean(this.llavesEstado[indice]);
+
       this.llaves.push({
-        x: posicionX,
-        y: posicionY,
-        recogida: false,
-        pista: luz,
+        x,
+        y,
+        indice,
+        recogida,
+        solicitada: false,
+        solicitudReintento: 0,
+        pista: recogida ? null : luz,
       });
+
+      // Si ya estaba recogida, no la mostramos
+      if (recogida) {
+        luz.destroy();
+      }
     };
 
-    // Posiciones de las tres llaves
-    crearLlave(950, 240);
-    crearLlave(1320, 250);
-    crearLlave(1400, 550);
+    // Comprobamos que el servidor haya enviado las tres posiciones
+    if (
+      !Array.isArray(this.posicionesLlaves) ||
+      this.posicionesLlaves.length !== 3 ||
+      !this.posicionesLlaves.every(
+        (posicion) =>
+          Number.isFinite(posicion.x) && Number.isFinite(posicion.y),
+      )
+    ) {
+      console.error(
+        "No se han recibido correctamente las posiciones de las llaves:",
+        this.posicionesLlaves,
+      );
+    } else {
+      // Creamos las tres llaves en las posiciones del servidor
+      this.posicionesLlaves.forEach((posicion, indice) => {
+        crearLlave(posicion.x, posicion.y, indice);
+      });
+    }
+
+    // Calculamos las llaves recogidas
+    this.llavesRecogidas = this.llavesEstado.filter(Boolean).length;
 
     // ======================================
-    // CREAR EL JUGADOR
+    // CREAR JUGADORES
     // ======================================
 
-    this.jugador = new Player(
-      this,
-      ancho / 2,
-      mansion.y + 430 * escala,
-      "chica",
-    );
+    this.jugadoresVisuales = new Map();
 
-    // Guardamos la posición inicial del jugador
+    this.jugadoresPartida.forEach((datosJugador, indice) => {
+      const posicion = mundo.playerSpawns[datosJugador.slot ?? indice];
+      const esLocal = datosJugador.id === socket.id;
+
+      const tipo = datosJugador.tipo || (indice % 2 === 0 ? "chica" : "chico");
+
+      const personaje = new Player(
+        this,
+        datosJugador.x ?? posicion.x,
+        datosJugador.y ?? posicion.y,
+        tipo,
+        {
+        nombre: datosJugador.nombre,
+        color: datosJugador.color ?? mundo.playerColors[indice],
+        controlable: esLocal,
+        vidas: datosJugador.vidas ?? 3,
+        eliminado: datosJugador.eliminado ?? false,
+        },
+      );
+
+      this.jugadoresVisuales.set(datosJugador.id, personaje);
+
+      if (esLocal) {
+        this.jugador = personaje;
+      }
+    });
+
+    if (!this.jugador) {
+      console.error("No se ha encontrado el jugador local:", socket.id);
+      return;
+    }
+
     this.posicionInicialJugador = {
       x: this.jugador.sprite.x,
       y: this.jugador.sprite.y,
     };
+    this.ajustarVista();
 
     // ======================================
-    // SISTEMA DE VICTORIA
+    // SALIDA EN LA PUERTA PRINCIPAL
     // ======================================
 
-    // La partida todavía no ha terminado
     this.partidaTerminada = false;
 
-    // La posición inicial será también la zona de salida
-    this.zonaSalida = {
-      x: this.posicionInicialJugador.x,
-      y: this.posicionInicialJugador.y,
-    };
+    // La puerta principal está en el centro de la parte inferior del mapa.
+    // La imagen de la mansión mide 1536 x 1024 píxeles.
+    this.zonaSalida = { x: mundo.exit.x, y: mundo.exit.y };
 
-    // Indicamos dónde está la salida
     this.textoSalida = this.add.text(
       this.zonaSalida.x,
-      this.zonaSalida.y - 55,
-      "SALIDA",
+      this.zonaSalida.y - 65,
+      this.llavesRecogidas === 3
+        ? "🚪 SALIDA DESBLOQUEADA"
+        : "🔒 SALIDA BLOQUEADA",
       {
-        fontSize: "16px",
+        fontSize: "18px",
         color: "#ffe6a0",
         fontStyle: "bold",
         backgroundColor: "#40334e",
-        padding: { x: 8, y: 5 },
+        padding: { x: 10, y: 6 },
       },
     );
 
     this.textoSalida.setOrigin(0.5);
     this.textoSalida.setDepth(10);
 
-    // Tiempo de protección después de ser atrapado
     this.invulnerableHasta = 0;
 
-    // ======================================
-    // CONTADOR DE LLAVES
-    // ======================================
-
-    this.llavesRecogidas = 0;
-
+    // CONTADOR COMPARTIDO
     this.textoLlaves = this.add.text(
-      this.scale.width - 35,
+      0,
       25,
-      "🔑 Llaves: 0/3",
+      `🔑 Llaves: ${this.llavesRecogidas}/3`,
       {
         fontSize: "22px",
         color: "#ffe6a0",
         fontStyle: "bold",
         backgroundColor: "#40334e",
-        padding: {
-          x: 15,
-          y: 10,
-        },
+        padding: { x: 15, y: 10 },
       },
     );
 
     this.textoLlaves.setOrigin(1, 0);
-    this.textoLlaves.setScrollFactor(0);
     this.textoLlaves.setDepth(30);
 
-    // ======================================
-    // BOTÓN PARA VOLVER AL MENÚ
-    // ======================================
-
-    const botonVolver = this.add.text(25, 25, "← VOLVER AL MENÚ", {
+    // BOTÓN VOLVER
+    this.botonVolver = this.add.text(25, 25, "← VOLVER AL MENÚ", {
       fontSize: "18px",
       color: "#f5d77a",
       fontStyle: "bold",
       backgroundColor: "#40334e",
-      padding: {
-        x: 12,
-        y: 10,
+      padding: { x: 12, y: 10 },
+    });
+
+    this.botonVolver.setDepth(30);
+    this.botonVolver.setInteractive({ useHandCursor: true });
+
+    this.botonVolver.on("pointerdown", () => {
+      this.mostrarConfirmacionSalida();
+    });
+
+    this.fantasma = new Ghost(
+      this,
+      this.estadoFantasma?.x ?? mundo.ghostRoute[0].x,
+      this.estadoFantasma?.y ?? mundo.ghostRoute[0].y,
+      mundo.ghostRoute,
+    );
+    if (this.estadoFantasma) {
+      this.fantasma.actualizarRemoto(this.estadoFantasma);
+    }
+
+    this.recibirFantasma = (datos) => {
+      this.fantasma?.actualizarRemoto(datos);
+    };
+    socket.on("fantasma-movido", this.recibirFantasma);
+
+    // RECIBIR MOVIMIENTOS
+    this.recibirMovimiento = (datos) => {
+      const personaje = this.jugadoresVisuales.get(datos.id);
+
+      if (personaje && !personaje.controlable) {
+        personaje.actualizarRemoto(datos);
+      }
+    };
+
+    socket.on("jugador-movido", this.recibirMovimiento);
+
+    this.recibirMovimientoRechazado = (datos) => {
+      if (!this.jugador || this.jugador.eliminado) return;
+
+      this.jugador.sprite.setPosition(datos.x, datos.y);
+      this.jugador.reproducirAnimacion(datos.direccion || "abajo", false);
+      this.jugador.actualizarElementos();
+    };
+    socket.on("movimiento-rechazado", this.recibirMovimientoRechazado);
+
+    // RECIBIR VIDAS
+    this.recibirVidas = (datos) => {
+      datos.jugadores.forEach((datosJugador) => {
+        const personaje = this.jugadoresVisuales.get(datosJugador.id);
+
+        if (personaje) {
+          personaje.actualizarVidas(datosJugador.vidas);
+          if (
+            Number.isFinite(datosJugador.x) &&
+            Number.isFinite(datosJugador.y)
+          ) {
+            personaje.sprite.setPosition(datosJugador.x, datosJugador.y);
+            personaje.actualizarElementos();
+          }
+        }
+      });
+    };
+
+    socket.on("vidas-actualizadas", this.recibirVidas);
+
+    // ======================================
+    // RECIBIR LLAVES DEL SERVIDOR
+    // ======================================
+
+    this.recibirLlaves = (datos) => {
+      this.llavesEstado = datos.llaves;
+      this.llavesRecogidas = datos.totalLlaves;
+
+      this.textoLlaves.setText(`🔑 Llaves: ${this.llavesRecogidas}/3`);
+      this.textoSalida.setText(
+        this.llavesRecogidas === 3
+          ? "🚪 SALIDA DESBLOQUEADA"
+          : "🔒 SALIDA BLOQUEADA",
+      );
+
+      this.llaves.forEach((llave, indice) => {
+        if (datos.llaves[indice] && !llave.recogida) {
+          llave.recogida = true;
+          llave.solicitada = false;
+
+          if (llave.pista) {
+            llave.pista.destroy();
+            llave.pista = null;
+          }
+        }
+      });
+
+      console.log("Llaves compartidas:", this.llavesRecogidas, "/3");
+
+      if (this.llavesRecogidas === 3) {
+        this.mostrarNotificacion("¡Todas las llaves están recogidas!");
+      }
+    };
+
+    socket.on("llaves-actualizadas", this.recibirLlaves);
+
+    this.recibirRecogidaRechazada = (datos) => {
+      const llave = this.llaves.find(
+        (llaveActual) => llaveActual.indice === datos.indice,
+      );
+      if (llave && !llave.recogida) {
+        llave.solicitada = false;
+        llave.solicitudReintento = this.time.now + 500;
+      }
+    };
+    socket.on("recogida-llave-rechazada", this.recibirRecogidaRechazada);
+
+    this.recibirSalidaRechazada = () => {
+      this.partidaTerminada = false;
+      this.reintentoEscaparHasta = this.time.now + 500;
+      this.mostrarNotificacion("Acércate más a la puerta para escapar.");
+    };
+    socket.on("salida-rechazada", this.recibirSalidaRechazada);
+
+    // RECIBIR AVISOS DE DAÑO
+    this.recibirDano = (datos) => {
+      this.mostrarNotificacion(datos.mensaje);
+
+      if (datos.id === socket.id && datos.eliminado) {
+        this.mostrarModoEspectador();
+      }
+    };
+
+    socket.on("jugador-recibio-dano", this.recibirDano);
+
+    // NOTIFICAR SALIDA DE JUGADORES
+    this.recibirSalidaJugador = (datos) => {
+      this.mostrarNotificacion(datos.mensaje);
+
+      if (datos.jugadores) {
+        const idsActuales = datos.jugadores.map((jugador) => jugador.id);
+
+        this.jugadoresVisuales.forEach((personaje, id) => {
+          if (!idsActuales.includes(id)) {
+            personaje.sprite.destroy();
+
+            if (personaje.textoNombre) personaje.textoNombre.destroy();
+            if (personaje.textoVidas) personaje.textoVidas.destroy();
+            if (personaje.indicadorColor) personaje.indicadorColor.destroy();
+
+            this.jugadoresVisuales.delete(id);
+          }
+        });
+      }
+    };
+
+    socket.on("jugador-salio", this.recibirSalidaJugador);
+
+    // RECIBIR RESULTADO DE LA PARTIDA
+    this.recibirResultadoPartida = (datos) => {
+      this.partidaTerminada = true;
+
+      const soyGanador = datos.ganador?.id === socket.id;
+
+      if (soyGanador) {
+        this.mostrarResultadoPartida(
+          "¡VICTORIA!",
+          "¡Has conseguido escapar de la mansión!",
+        );
+      } else {
+        this.mostrarResultadoPartida(
+          "¡DERROTA!",
+          datos.ganador
+            ? `El ganador ha sido ${datos.ganador.nombre}.`
+            : "Todos los jugadores han perdido sus vidas.",
+        );
+      }
+    };
+
+    socket.on("partida-terminada", this.recibirResultadoPartida);
+
+    // SEPARAR MUNDO E INTERFAZ
+    this.elementosInterfaz = [this.textoLlaves, this.botonVolver];
+
+    this.elementosMundo = this.children.list.filter(
+      (elemento) => !this.elementosInterfaz.includes(elemento),
+    );
+
+    this.camaraJuego.ignore(this.elementosInterfaz);
+    this.camaraInterfaz.ignore(this.elementosMundo);
+
+    this.ajustarElementosPantalla();
+
+    // LIMPIAR EVENTOS
+    this.events.once("shutdown", () => {
+      if (this.camaraInterfaz) {
+        this.cameras.remove(this.camaraInterfaz);
+        this.camaraInterfaz = null;
+      }
+
+      socket.off("jugador-movido", this.recibirMovimiento);
+      socket.off("movimiento-rechazado", this.recibirMovimientoRechazado);
+      socket.off("fantasma-movido", this.recibirFantasma);
+      socket.off("jugador-salio", this.recibirSalidaJugador);
+      socket.off("partida-terminada", this.recibirResultadoPartida);
+      socket.off("vidas-actualizadas", this.recibirVidas);
+      socket.off("jugador-recibio-dano", this.recibirDano);
+      socket.off("llaves-actualizadas", this.recibirLlaves);
+      socket.off(
+        "recogida-llave-rechazada",
+        this.recibirRecogidaRechazada,
+      );
+      socket.off("salida-rechazada", this.recibirSalidaRechazada);
+
+      this.scale.off("resize", this.ajustarVista, this);
+      this.scale.off("resize", this.ajustarElementosPantalla, this);
+    });
+  }
+
+  ajustarVista() {
+    if (!this.mansion) return;
+
+    const ancho = this.scale.width;
+    const alto = this.scale.height;
+
+    this.escalaCamara = Math.min(
+      1,
+      ancho / this.anchoMapa,
+      alto / this.altoMapa,
+    );
+
+    const camara = this.camaraJuego || this.cameras.main;
+
+    camara.setViewport(0, 0, ancho, alto);
+    camara.stopFollow();
+    camara.setZoom(this.escalaCamara);
+    camara.centerOn(this.anchoMapa / 2, this.altoMapa / 2);
+  }
+
+  escucharCambiosPantalla() {
+    this.scale.on("resize", this.ajustarVista, this);
+    this.scale.on("resize", this.ajustarElementosPantalla, this);
+  }
+
+  ajustarElementosPantalla() {
+    if (!this.textoLlaves || !this.botonVolver) return;
+
+    const ancho = this.scale.width;
+    const alto = this.scale.height;
+
+    if (this.camaraInterfaz) {
+      this.camaraInterfaz.setViewport(0, 0, ancho, alto);
+      this.camaraInterfaz.setZoom(1);
+      this.camaraInterfaz.setScroll(0, 0);
+    }
+
+    this.botonVolver.setPosition(20, 20);
+    this.textoLlaves.setPosition(ancho - 20, 20);
+
+    if (this.confirmacionAbierta) {
+      this.ajustarConfirmacionSalida();
+    }
+  }
+
+  mostrarConfirmacionSalida() {
+    if (this.confirmacionAbierta) return;
+
+    this.confirmacionAbierta = true;
+
+    const ancho = this.scale.width;
+    const alto = this.scale.height;
+
+    this.fondoConfirmacion = this.add.rectangle(
+      ancho / 2,
+      alto / 2,
+      ancho,
+      alto,
+      0x000000,
+      0.78,
+    );
+
+    this.fondoConfirmacion.setDepth(100);
+
+    this.panelConfirmacion = this.add.rectangle(
+      ancho / 2,
+      alto / 2,
+      Math.min(560, ancho - 40),
+      210,
+      0x302442,
+      1,
+    );
+
+    this.panelConfirmacion.setStrokeStyle(3, 0xc49b62);
+    this.panelConfirmacion.setDepth(101);
+
+    this.textoConfirmacion = this.add.text(
+      ancho / 2,
+      alto / 2 - 48,
+      "¿ESTÁS SEGURO DE QUE QUIERES\nABANDONAR LA PARTIDA?",
+      {
+        fontSize: "22px",
+        color: "#ffe6a0",
+        fontStyle: "bold",
+        align: "center",
+        wordWrap: { width: Math.min(500, ancho - 80) },
       },
-    });
+    );
 
-    botonVolver.setScrollFactor(0);
-    botonVolver.setDepth(30);
+    this.textoConfirmacion.setOrigin(0.5);
+    this.textoConfirmacion.setDepth(102);
 
-    botonVolver.setInteractive({
-      useHandCursor: true,
-    });
+    this.botonSalir = this.add.text(
+      ancho / 2 - 105,
+      alto / 2 + 55,
+      "SÍ, SALIR",
+      {
+        fontSize: "17px",
+        color: "#ffffff",
+        backgroundColor: "#963f49",
+        padding: { x: 18, y: 12 },
+        fontStyle: "bold",
+      },
+    );
 
-    botonVolver.on("pointerdown", () => {
+    this.botonSalir.setOrigin(0.5);
+    this.botonSalir.setDepth(102);
+    this.botonSalir.setInteractive({ useHandCursor: true });
+
+    this.botonContinuar = this.add.text(
+      ancho / 2 + 105,
+      alto / 2 + 55,
+      "NO, CONTINUAR",
+      {
+        fontSize: "17px",
+        color: "#ffffff",
+        backgroundColor: "#594477",
+        padding: { x: 18, y: 12 },
+        fontStyle: "bold",
+      },
+    );
+
+    this.botonContinuar.setOrigin(0.5);
+    this.botonContinuar.setDepth(102);
+    this.botonContinuar.setInteractive({ useHandCursor: true });
+
+    const elementos = [
+      this.fondoConfirmacion,
+      this.panelConfirmacion,
+      this.textoConfirmacion,
+      this.botonSalir,
+      this.botonContinuar,
+    ];
+
+    this.camaraJuego.ignore(elementos);
+
+    this.botonSalir.on("pointerdown", () => {
+      socket.emit("salir-partida");
       this.scene.start("MenuScene");
     });
 
-    // ======================================
-    // RUTA DEL FANTASMA
-    // ======================================
+    this.botonContinuar.on("pointerdown", () => {
+      elementos.forEach((elemento) => elemento.destroy());
+      this.confirmacionAbierta = false;
+    });
+  }
 
-    // Definimos los puntos de paso por las zonas libres
-    const rutaFantasma = [
-      // COMEDOR CENTRAL
-      { x: 760, y: 390 },
-      { x: 610, y: 390 },
-      { x: 500, y: 390 },
+  ajustarConfirmacionSalida() {
+    if (!this.fondoConfirmacion) return;
 
-      // CONEXIÓN HACIA EL SALÓN
-      { x: 500, y: 300 },
-      { x: 400, y: 300 },
+    const ancho = this.scale.width;
+    const alto = this.scale.height;
 
-      // SALÓN
-      { x: 400, y: 390 },
-      { x: 400, y: 520 },
+    this.fondoConfirmacion
+      .setPosition(ancho / 2, alto / 2)
+      .setSize(ancho, alto);
 
-      // REGRESO AL PASILLO CENTRAL
-      { x: 500, y: 520 },
-      { x: 500, y: 650 },
-
-      // ALMACÉN
-      { x: 400, y: 700 },
-      { x: 400, y: 800 },
-
-      // PASILLO INFERIOR
-      { x: 600, y: 800 },
-      { x: 760, y: 800 },
-
-      // ZONA INFERIOR DERECHA
-      { x: 950, y: 800 },
-      { x: 1100, y: 800 },
-
-      // COCINA
-      { x: 1100, y: 520 },
-      { x: 1100, y: 390 },
-
-      // REGRESO AL COMEDOR
-      { x: 950, y: 390 },
-      { x: 760, y: 390 },
-    ];
-
-    // Convertimos las coordenadas del mapa
-    // en coordenadas reales de pantalla
-    const rutaEscalada = rutaFantasma.map((punto) => ({
-      x: mansion.x + punto.x * escala,
-      y: mansion.y + punto.y * escala,
-    }));
-
-    // Creamos el fantasma siguiendo la ruta
-    this.fantasma = new Ghost(
-      this,
-      rutaEscalada[0].x,
-      rutaEscalada[0].y,
-      rutaEscalada,
-    );
+    this.panelConfirmacion.setPosition(ancho / 2, alto / 2);
+    this.textoConfirmacion.setPosition(ancho / 2, alto / 2 - 48);
+    this.botonSalir.setPosition(ancho / 2 - 105, alto / 2 + 55);
+    this.botonContinuar.setPosition(ancho / 2 + 105, alto / 2 + 55);
   }
 
   // ======================================
-  // RECOGER LAS LLAVES
+  // SOLICITAR RECOGIDA DE LLAVES
   // ======================================
 
-  comprobarRecogidaLlaves() {
+  comprobarRecogidaLlaves(time) {
     this.llaves.forEach((llave) => {
-      if (!llave.recogida) {
-        // Calculamos la distancia entre el jugador y la llave
-        const distancia = Phaser.Math.Distance.Between(
-          this.jugador.sprite.x,
-          this.jugador.sprite.y,
-          llave.x,
-          llave.y,
-        );
+      if (
+        llave.recogida ||
+        llave.solicitada ||
+        time < llave.solicitudReintento
+      ) {
+        return;
+      }
 
-        // Si el jugador está suficientemente cerca
-        if (distancia < 35) {
-          // Marcamos la llave como recogida
-          llave.recogida = true;
+      const distancia = Phaser.Math.Distance.Between(
+        this.jugador.sprite.x,
+        this.jugador.sprite.y,
+        llave.x,
+        llave.y,
+      );
 
-          // Eliminamos su efecto luminoso
-          llave.pista.destroy();
+      if (distancia < mundo.keyPickupRadius) {
+        // Esperamos la confirmación del servidor
+        llave.solicitada = true;
 
-          // Aumentamos el contador
-          this.llavesRecogidas++;
+        socket.emit("recoger-llave", {
+          indice: llave.indice,
+        });
 
-          // Actualizamos el texto
-          this.textoLlaves.setText(`🔑 Llaves: ${this.llavesRecogidas}/3`);
-
-          console.log("¡Has recogido una llave!");
-        }
+        console.log("Solicitud para recoger llave:", llave.indice);
       }
     });
   }
 
-  // ======================================
-  // COMPROBAR CONTACTO CON EL FANTASMA
-  // ======================================
-
   comprobarContactoFantasma(time) {
-    if (!this.jugador || !this.fantasma) {
-      return;
-    }
+    if (!this.jugador || !this.fantasma || this.jugador.eliminado) return;
 
-    // Evitamos que el fantasma atrape continuamente al jugador
-    if (time < this.invulnerableHasta) {
-      return;
-    }
+    if (time < this.invulnerableHasta) return;
 
-    // Calculamos la distancia entre ambos personajes
     const distancia = Phaser.Math.Distance.Between(
       this.jugador.sprite.x,
       this.jugador.sprite.y,
@@ -412,32 +717,25 @@ export default class MansionScene extends Phaser.Scene {
       this.fantasma.sprite.y,
     );
 
-    // Si están suficientemente cerca
     if (distancia < 25) {
-      // Devolvemos al jugador a su posición inicial
-      this.jugador.sprite.setPosition(
-        this.posicionInicialJugador.x,
-        this.posicionInicialJugador.y,
-      );
+      this.invulnerableHasta = time + 3000;
 
-      // Activamos un periodo de protección de 2 segundos
-      this.invulnerableHasta = time + 2000;
+      socket.emit("ataque-fantasma");
 
       console.log("¡El fantasma te ha atrapado!");
     }
   }
 
-  // ======================================
-  // COMPROBAR SI EL JUGADOR HA GANADO
-  // ======================================
-
-  comprobarVictoria() {
-    // Solo podemos ganar cuando tenemos las 3 llaves
-    if (this.llavesRecogidas < 3 || this.partidaTerminada) {
+  comprobarVictoria(time) {
+    if (
+      this.llavesRecogidas < 3 ||
+      this.partidaTerminada ||
+      this.jugador.eliminado ||
+      time < this.reintentoEscaparHasta
+    ) {
       return;
     }
 
-    // Calculamos la distancia hasta la salida
     const distancia = Phaser.Math.Distance.Between(
       this.jugador.sprite.x,
       this.jugador.sprite.y,
@@ -445,76 +743,71 @@ export default class MansionScene extends Phaser.Scene {
       this.zonaSalida.y,
     );
 
-    // Si el jugador llega a la salida, gana
-    if (distancia < 55) {
-      this.mostrarVictoria();
+    if (distancia < mundo.exit.radius) {
+      this.partidaTerminada = true;
+
+      socket.emit("jugador-escapo");
+
+      console.log("Esperando confirmación del servidor...");
     }
   }
 
-  // ======================================
-  // MOSTRAR PANTALLA DE VICTORIA
-  // ======================================
+  mostrarResultadoPartida(titulo, mensaje) {
+    this.jugadoresVisuales.forEach((personaje) => {
+      if (personaje.sprite?.anims) {
+        personaje.sprite.anims.stop();
+      }
+    });
 
-  mostrarVictoria() {
-    // Marcamos la partida como terminada
-    this.partidaTerminada = true;
+    if (this.fantasma?.sprite?.anims) {
+      this.fantasma.sprite.anims.stop();
+    }
 
-    // Detenemos las animaciones de los personajes
-    this.jugador.sprite.anims.stop();
-    this.fantasma.sprite.anims.stop();
-
-    // Fondo oscuro para destacar el mensaje
-    const fondo = this.add.rectangle(
+    this.fondoResultado = this.add.rectangle(
       this.scale.width / 2,
       this.scale.height / 2,
       this.scale.width,
       this.scale.height,
       0x000000,
-      0.75,
+      0.85,
     );
 
-    fondo.setScrollFactor(0);
-    fondo.setDepth(50);
+    this.fondoResultado.setDepth(150);
 
-    // Mensaje principal de victoria
-    const titulo = this.add.text(
+    this.tituloResultado = this.add.text(
       this.scale.width / 2,
-      this.scale.height / 2 - 70,
-      "¡HAS ESCAPADO!",
+      this.scale.height / 2 - 60,
+      titulo,
       {
-        fontSize: "42px",
+        fontSize: "44px",
         color: "#ffe6a0",
         fontStyle: "bold",
       },
     );
 
-    titulo.setOrigin(0.5);
-    titulo.setScrollFactor(0);
-    titulo.setDepth(51);
+    this.tituloResultado.setOrigin(0.5);
+    this.tituloResultado.setDepth(151);
 
-    // Mensaje secundario
-    const mensaje = this.add.text(
+    this.mensajeResultado = this.add.text(
       this.scale.width / 2,
-      this.scale.height / 2,
-      "Has conseguido las 3 llaves y escapado de la mansión.",
+      this.scale.height / 2 + 5,
+      mensaje,
       {
-        fontSize: "18px",
+        fontSize: "20px",
         color: "#ffffff",
         align: "center",
       },
     );
 
-    mensaje.setOrigin(0.5);
-    mensaje.setScrollFactor(0);
-    mensaje.setDepth(51);
+    this.mensajeResultado.setOrigin(0.5);
+    this.mensajeResultado.setDepth(151);
 
-    // Botón para volver al menú
-    const boton = this.add.text(
+    this.botonResultado = this.add.text(
       this.scale.width / 2,
-      this.scale.height / 2 + 85,
+      this.scale.height / 2 + 90,
       "VOLVER AL MENÚ",
       {
-        fontSize: "20px",
+        fontSize: "19px",
         color: "#211b35",
         backgroundColor: "#ffe6a0",
         padding: { x: 20, y: 12 },
@@ -522,44 +815,166 @@ export default class MansionScene extends Phaser.Scene {
       },
     );
 
-    boton.setOrigin(0.5);
-    boton.setScrollFactor(0);
-    boton.setDepth(51);
+    this.botonResultado.setOrigin(0.5);
+    this.botonResultado.setDepth(151);
+    this.botonResultado.setInteractive({ useHandCursor: true });
 
-    boton.setInteractive({ useHandCursor: true });
-
-    boton.on("pointerdown", () => {
+    this.botonResultado.on("pointerdown", () => {
+      socket.emit("salir-partida");
       this.scene.start("MenuScene");
     });
+
+    this.camaraJuego.ignore([
+      this.fondoResultado,
+      this.tituloResultado,
+      this.mensajeResultado,
+      this.botonResultado,
+    ]);
   }
 
-  // ======================================
-  // ACTUALIZAR EL JUEGO
-  // ======================================
-
   update(time, delta) {
-    // Si la partida ha terminado, no seguimos actualizando
-    if (this.partidaTerminada) {
-      return;
-    }
+    if (this.partidaTerminada) return;
 
-    // Actualizamos el movimiento del jugador
-    if (this.jugador) {
+    if (this.jugador && !this.jugador.eliminado) {
       this.jugador.update(delta, this.limites, this.colisiones);
 
-      // Comprobamos si recoge alguna llave
-      this.comprobarRecogidaLlaves();
+      if (
+        !this.ultimoEnvioMovimiento ||
+        time - this.ultimoEnvioMovimiento >= 50
+      ) {
+        socket.emit("movimiento-jugador", {
+          codigo: this.codigoPartida,
+          x: this.jugador.sprite.x,
+          y: this.jugador.sprite.y,
+          direccion: this.jugador.direccion,
+          moviendose: this.jugador.sprite.anims.isPlaying,
+        });
+
+        this.ultimoEnvioMovimiento = time;
+      }
+
+      this.comprobarRecogidaLlaves(time);
     }
 
-    // Actualizamos el movimiento del fantasma
-    if (this.fantasma) {
-      this.fantasma.update(delta);
-    }
+    this.jugadoresVisuales.forEach((personaje) => {
+      if (!personaje.controlable && !personaje.eliminado) {
+        personaje.update(delta, this.limites, this.colisiones);
+      }
+    });
 
-    // Comprobamos si el fantasma atrapa al jugador
     this.comprobarContactoFantasma(time);
+    this.comprobarVictoria(time);
+  }
 
-    // Comprobamos si el jugador ha llegado a la salida
-    this.comprobarVictoria();
+  mostrarModoEspectador() {
+    if (this.modoEspectador) return;
+
+    this.modoEspectador = true;
+    this.jugador.eliminar();
+
+    const ancho = this.scale.width;
+    const alto = this.scale.height;
+
+    this.fondoEspectador = this.add.rectangle(
+      ancho / 2,
+      alto / 2,
+      ancho,
+      alto,
+      0x000000,
+      0.75,
+    );
+
+    this.fondoEspectador.setDepth(120);
+
+    this.panelEspectador = this.add.rectangle(
+      ancho / 2,
+      alto / 2,
+      Math.min(500, ancho - 40),
+      220,
+      0x302442,
+    );
+
+    this.panelEspectador.setStrokeStyle(3, 0xc49b62);
+    this.panelEspectador.setDepth(121);
+
+    this.textoEspectador = this.add.text(
+      ancho / 2,
+      alto / 2 - 45,
+      "¡HAS SIDO ELIMINADO!",
+      {
+        fontSize: "30px",
+        color: "#ffe6a0",
+        fontStyle: "bold",
+        align: "center",
+      },
+    );
+
+    this.textoEspectador.setOrigin(0.5);
+    this.textoEspectador.setDepth(122);
+
+    this.subtextoEspectador = this.add.text(
+      ancho / 2,
+      alto / 2 + 5,
+      "Ahora puedes observar cómo juegan tus amigos.",
+      {
+        fontSize: "16px",
+        color: "#ffffff",
+        align: "center",
+      },
+    );
+
+    this.subtextoEspectador.setOrigin(0.5);
+    this.subtextoEspectador.setDepth(122);
+
+    this.botonEspectador = this.add.text(
+      ancho / 2,
+      alto / 2 + 70,
+      "SALIR DE LA PARTIDA",
+      {
+        fontSize: "17px",
+        color: "#ffffff",
+        backgroundColor: "#963f49",
+        padding: { x: 20, y: 12 },
+        fontStyle: "bold",
+      },
+    );
+
+    this.botonEspectador.setOrigin(0.5);
+    this.botonEspectador.setDepth(122);
+    this.botonEspectador.setInteractive({ useHandCursor: true });
+
+    this.botonEspectador.on("pointerdown", () => {
+      socket.emit("salir-partida");
+      this.scene.start("MenuScene");
+    });
+
+    this.camaraJuego.ignore([
+      this.fondoEspectador,
+      this.panelEspectador,
+      this.textoEspectador,
+      this.subtextoEspectador,
+      this.botonEspectador,
+    ]);
+  }
+
+  mostrarNotificacion(mensaje) {
+    const ancho = this.scale.width;
+
+    const notificacion = this.add.text(ancho / 2, 90, `👻 ${mensaje}`, {
+      fontSize: "18px",
+      color: "#ffe6a0",
+      backgroundColor: "#40334e",
+      padding: { x: 20, y: 12 },
+      align: "center",
+    });
+
+    notificacion.setOrigin(0.5);
+    notificacion.setDepth(110);
+
+    this.camaraJuego.ignore(notificacion);
+
+    this.time.delayedCall(4000, () => {
+      notificacion.destroy();
+    });
   }
 }

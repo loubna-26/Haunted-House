@@ -1,9 +1,18 @@
 import Phaser from "phaser";
 
 export default class Player {
-  constructor(scene, x, y, tipo) {
+  constructor(scene, x, y, tipo, opciones = {}) {
     this.scene = scene;
     this.tipo = tipo;
+
+    // Guardamos los datos del jugador
+    this.nombre = opciones.nombre || "Jugador";
+    this.color = opciones.color || 0xb58be8;
+    this.controlable = opciones.controlable ?? true;
+
+    // Sistema de vidas
+    this.vidas = opciones.vidas ?? 3;
+    this.eliminado = opciones.eliminado ?? false;
 
     // Definimos las filas de animación según el personaje
     const filas =
@@ -13,45 +22,97 @@ export default class Player {
 
     this.filas = filas;
 
-    // Creamos las animaciones del personaje
+    // Creamos las animaciones
     this.crearAnimaciones(filas);
 
-    // Creamos el sprite del jugador
+    // Creamos el personaje
     this.sprite = scene.add.sprite(x, y, tipo);
-
-    // Reducimos el tamaño del personaje
     this.sprite.setScale(0.25);
-
-    // Colocamos el punto de referencia cerca de los pies
     this.sprite.setOrigin(0.5, 0.85);
-
-    // Evitamos efectos de mezcla entre fotogramas
     this.sprite.setBlendMode(Phaser.BlendModes.NORMAL);
-
-    // Colocamos al personaje por encima del mapa
     this.sprite.setDepth(5);
+    this.posicionObjetivo = { x, y };
+
+    // Indicador de color bajo los pies
+    this.indicadorColor = scene.add.ellipse(x, y + 3, 20, 7, this.color, 0.9);
+    this.indicadorColor.setDepth(4);
+
+    // Nombre del jugador
+    this.textoNombre = scene.add.text(x, y - 48, this.nombre, {
+      fontSize: "13px",
+      color: "#ffffff",
+      fontStyle: "bold",
+      backgroundColor: Phaser.Display.Color.IntegerToColor(this.color).rgba,
+      padding: { x: 6, y: 4 },
+    });
+
+    this.textoNombre.setOrigin(0.5);
+    this.textoNombre.setDepth(10);
+
+    // Corazones que representan las vidas
+    this.textoVidas = scene.add.text(x, y - 70, this.obtenerCorazones(), {
+      fontSize: "16px",
+      color: "#ffffff",
+    });
+
+    this.textoVidas.setOrigin(0.5);
+    this.textoVidas.setDepth(11);
 
     // Dirección inicial
     this.direccion = "abajo";
-
-    // Guardamos la animación actual
     this.animacionActual = null;
 
-    // Mostramos el primer fotograma de la dirección inicial
     this.sprite.setFrame(this.filas.abajo * 4);
 
-    // Creamos los controles del teclado
-    this.teclas = scene.input.keyboard.addKeys({
-      arriba: Phaser.Input.Keyboard.KeyCodes.W,
-      abajo: Phaser.Input.Keyboard.KeyCodes.S,
-      izquierda: Phaser.Input.Keyboard.KeyCodes.A,
-      derecha: Phaser.Input.Keyboard.KeyCodes.D,
+    // Solo el jugador local necesita controles
+    if (this.controlable) {
+      this.teclas = scene.input.keyboard.addKeys({
+        arriba: Phaser.Input.Keyboard.KeyCodes.W,
+        abajo: Phaser.Input.Keyboard.KeyCodes.S,
+        izquierda: Phaser.Input.Keyboard.KeyCodes.A,
+        derecha: Phaser.Input.Keyboard.KeyCodes.D,
 
-      flechaArriba: Phaser.Input.Keyboard.KeyCodes.UP,
-      flechaAbajo: Phaser.Input.Keyboard.KeyCodes.DOWN,
-      flechaIzquierda: Phaser.Input.Keyboard.KeyCodes.LEFT,
-      flechaDerecha: Phaser.Input.Keyboard.KeyCodes.RIGHT,
-    });
+        flechaArriba: Phaser.Input.Keyboard.KeyCodes.UP,
+        flechaAbajo: Phaser.Input.Keyboard.KeyCodes.DOWN,
+        flechaIzquierda: Phaser.Input.Keyboard.KeyCodes.LEFT,
+        flechaDerecha: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+      });
+    }
+
+    // Si el jugador ya está eliminado, lo ocultamos
+    if (this.eliminado) {
+      this.eliminar();
+    }
+  }
+
+  // Generamos los corazones según las vidas restantes
+  obtenerCorazones() {
+    return "❤️".repeat(this.vidas);
+  }
+
+  // Actualizamos las vidas del jugador
+  actualizarVidas(vidas) {
+    this.vidas = vidas;
+
+    this.textoVidas.setText(this.obtenerCorazones());
+
+    // Si ya no quedan vidas, eliminamos al personaje
+    if (this.vidas <= 0) {
+      this.eliminar();
+    }
+  }
+
+  // Eliminamos visualmente al jugador y desactivamos sus controles
+  eliminar() {
+    this.eliminado = true;
+    this.controlable = false;
+
+    this.sprite.anims.stop();
+
+    this.sprite.setVisible(false);
+    this.indicadorColor.setVisible(false);
+    this.textoNombre.setVisible(false);
+    this.textoVidas.setVisible(false);
   }
 
   // Creamos las cuatro animaciones de movimiento
@@ -61,7 +122,6 @@ export default class Player {
     direcciones.forEach((direccion) => {
       const fila = filas[direccion];
 
-      // Cada fila tiene cuatro imágenes
       const frames = this.scene.anims.generateFrameNumbers(this.tipo, {
         start: fila * 4,
         end: fila * 4 + 3,
@@ -69,7 +129,6 @@ export default class Player {
 
       const clave = `${this.tipo}-${direccion}`;
 
-      // Evitamos crear dos veces la misma animación
       if (!this.scene.anims.exists(clave)) {
         this.scene.anims.create({
           key: clave,
@@ -81,8 +140,89 @@ export default class Player {
     });
   }
 
-  // Actualizamos el movimiento y comprobamos las colisiones
+  // Actualizamos la posición del nombre, corazones e indicador
+  actualizarElementos() {
+    this.textoNombre.setPosition(this.sprite.x, this.sprite.y - 48);
+    this.textoVidas.setPosition(this.sprite.x, this.sprite.y - 70);
+    this.indicadorColor.setPosition(this.sprite.x, this.sprite.y + 3);
+
+    // Ordenamos los personajes según su posición vertical
+    this.sprite.setDepth(this.sprite.y);
+    this.textoNombre.setDepth(this.sprite.y + 10);
+    this.textoVidas.setDepth(this.sprite.y + 11);
+    this.indicadorColor.setDepth(this.sprite.y - 1);
+  }
+
+  // Reproducimos la animación de una dirección
+  reproducirAnimacion(direccion, moviendose = true) {
+    this.direccion = direccion;
+
+    if (moviendose) {
+      const nuevaAnimacion = `${this.tipo}-${direccion}`;
+
+      if (this.animacionActual !== nuevaAnimacion) {
+        this.sprite.anims.play(nuevaAnimacion);
+        this.animacionActual = nuevaAnimacion;
+      }
+    } else {
+      this.sprite.anims.stop();
+      this.sprite.setFrame(this.filas[direccion] * 4);
+      this.animacionActual = null;
+    }
+  }
+
+  // Recibimos la posición y dirección de otro jugador
+  actualizarRemoto(datos) {
+    if (
+      this.controlable ||
+      this.eliminado ||
+      !Number.isFinite(datos.x) ||
+      !Number.isFinite(datos.y)
+    ) {
+      return;
+    }
+
+    this.posicionObjetivo = { x: datos.x, y: datos.y };
+    this.reproducirAnimacion(datos.direccion || "abajo", datos.moviendose);
+  }
+
+  // Actualizamos el movimiento del jugador local
   update(delta, limites, colisiones) {
+    if (this.eliminado) return;
+
+    if (!this.controlable) {
+      const distancia = Phaser.Math.Distance.Between(
+        this.sprite.x,
+        this.sprite.y,
+        this.posicionObjetivo.x,
+        this.posicionObjetivo.y,
+      );
+
+      if (distancia > 100) {
+        this.sprite.setPosition(
+          this.posicionObjetivo.x,
+          this.posicionObjetivo.y,
+        );
+      } else {
+        const factor = Math.min(delta / 50, 1);
+        this.sprite.x = Phaser.Math.Linear(
+          this.sprite.x,
+          this.posicionObjetivo.x,
+          factor,
+        );
+        this.sprite.y = Phaser.Math.Linear(
+          this.sprite.y,
+          this.posicionObjetivo.y,
+          factor,
+        );
+      }
+
+      this.actualizarElementos();
+      return;
+    }
+
+    if (!this.teclas) return;
+
     const velocidad = 100;
 
     let movimientoX = 0;
@@ -116,11 +256,11 @@ export default class Player {
       movimientoX /= longitud;
       movimientoY /= longitud;
 
-      // Calculamos la distancia que recorrerá el personaje
+      // Calculamos el desplazamiento
       const desplazamientoX = (movimientoX * velocidad * delta) / 1000;
       const desplazamientoY = (movimientoY * velocidad * delta) / 1000;
 
-      // Comprobamos primero el movimiento horizontal
+      // Comprobamos el movimiento horizontal
       const nuevaX = Phaser.Math.Clamp(
         this.sprite.x + desplazamientoX,
         limites.izquierda,
@@ -138,7 +278,6 @@ export default class Player {
         Phaser.Geom.Intersects.RectangleToRectangle(zonaJugadorX, obstaculo),
       );
 
-      // Si no hay obstáculos, permitimos el movimiento horizontal
       if (!chocaX) {
         this.sprite.x = nuevaX;
       }
@@ -161,32 +300,23 @@ export default class Player {
         Phaser.Geom.Intersects.RectangleToRectangle(zonaJugadorY, obstaculo),
       );
 
-      // Si no hay obstáculos, permitimos el movimiento vertical
       if (!chocaY) {
         this.sprite.y = nuevaY;
       }
 
-      // Actualizamos la dirección del personaje
+      // Actualizamos la dirección
       if (Math.abs(movimientoX) > Math.abs(movimientoY)) {
         this.direccion = movimientoX > 0 ? "derecha" : "izquierda";
       } else {
         this.direccion = movimientoY > 0 ? "abajo" : "arriba";
       }
 
-      // Reproducimos la animación correspondiente
-      const nuevaAnimacion = `${this.tipo}-${this.direccion}`;
-
-      if (this.animacionActual !== nuevaAnimacion) {
-        this.sprite.anims.play(nuevaAnimacion);
-        this.animacionActual = nuevaAnimacion;
-      }
+      this.reproducirAnimacion(this.direccion, true);
     } else {
-      // Detenemos la animación cuando el jugador está quieto
-      this.sprite.anims.stop();
-
-      this.sprite.setFrame(this.filas[this.direccion] * 4);
-
-      this.animacionActual = null;
+      this.reproducirAnimacion(this.direccion, false);
     }
+
+    // Actualizamos los elementos visuales
+    this.actualizarElementos();
   }
 }
