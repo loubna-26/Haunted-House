@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { navegarEscena } from "../utils/BrowserNavigation.js";
 
 export default class MenuScene extends Phaser.Scene {
   constructor() {
@@ -29,20 +30,20 @@ export default class MenuScene extends Phaser.Scene {
     this.botones = [];
 
     this.crearBoton("CREAR PARTIDA", () => {
-      this.scene.start("CrearPartidaScene");
+      navegarEscena(this, "CrearPartidaScene");
     });
 
     this.crearBoton("UNIRSE A PARTIDA", () => {
-      this.scene.start("UnirsePartidaScene");
+      navegarEscena(this, "UnirsePartidaScene");
     });
 
     this.crearBoton("CÓMO JUGAR", () => {
-      this.scene.start("ComoJugarScene");
+      navegarEscena(this, "ComoJugarScene");
     });
 
     // Ahora utilizamos una escena independiente para explorar
     this.crearBoton("EXPLORAR MANSIÓN", () => {
-      this.scene.start("ExplorarMansionScene");
+      navegarEscena(this, "ExplorarMansionScene");
     });
 
     this.mensajeInferior = this.add

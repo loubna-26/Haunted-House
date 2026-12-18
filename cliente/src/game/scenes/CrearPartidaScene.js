@@ -1,6 +1,11 @@
 import Phaser from "phaser";
-import { socket } from "../multiplayer/socket.js";
-import aislarEntradaPhaser from "./aislarEntradaPhaser.js";
+import { socket } from "../../multiplayer/socket.js";
+import aislarEntradaPhaser from "../utils/aislarEntradaPhaser.js";
+import {
+  navegarEscena,
+  volverEscena,
+} from "../utils/BrowserNavigation.js";
+import centrarEscenaInterfaz from "../utils/centrarEscenaInterfaz.js";
 
 export default class CrearPartidaScene extends Phaser.Scene {
   constructor() {
@@ -17,10 +22,21 @@ export default class CrearPartidaScene extends Phaser.Scene {
 
     // Tipo de partida seleccionado
     this.tipoPartida = "privada";
+    this.tipoPersonaje = "chica";
+    this.nombreJugador = "";
+    this.retomarFormulario = false;
+  }
+
+  init(datos = {}) {
+    this.tipoPartida = datos.tipoPartida || "privada";
+    this.tipoPersonaje = datos.tipoPersonaje || "chica";
+    this.nombreJugador = datos.nombreJugador || "";
+    this.retomarFormulario = Boolean(datos.formularioAbierto);
   }
 
   create() {
     this.escenaCerrada = false;
+    centrarEscenaInterfaz(this);
 
     // Título de la pantalla
     this.add
@@ -69,6 +85,10 @@ export default class CrearPartidaScene extends Phaser.Scene {
 
     // Botón para regresar al menú
     this.crearBotonVolver();
+
+    if (this.retomarFormulario) {
+      this.mostrarFormularioNombre();
+    }
 
     // Eliminamos el formulario si salimos de esta escena
     this.events.once("shutdown", () => {
@@ -251,8 +271,12 @@ export default class CrearPartidaScene extends Phaser.Scene {
     const botonChico = ventana.querySelector("#elegirChico");
     const mensajeError = ventana.querySelector("#errorNombre");
 
-    // Por defecto, seleccionamos el personaje chica
-    let tipoPersonaje = "chica";
+    input.value = this.nombreJugador;
+    input.addEventListener("input", () => {
+      this.nombreJugador = input.value;
+    });
+
+    let tipoPersonaje = this.tipoPersonaje;
 
     // Colocamos el cursor directamente en el campo del nombre
     input.focus();
@@ -260,6 +284,7 @@ export default class CrearPartidaScene extends Phaser.Scene {
     // Cambiamos el personaje seleccionado
     const seleccionarPersonaje = (tipo) => {
       tipoPersonaje = tipo;
+      this.tipoPersonaje = tipo;
 
       // Actualizamos el aspecto de los botones
       botonChica.style.border =
@@ -278,6 +303,7 @@ export default class CrearPartidaScene extends Phaser.Scene {
     botonChico.addEventListener("click", () => {
       seleccionarPersonaje("chico");
     });
+    seleccionarPersonaje(tipoPersonaje);
 
     // Acción para crear la partida
     const confirmar = () => {
@@ -285,6 +311,7 @@ export default class CrearPartidaScene extends Phaser.Scene {
         .replace(/[\u0000-\u001f\u007f]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
+      this.nombreJugador = nombre;
 
       // Comprobamos que el nombre no esté vacío
       if (!nombre) {
@@ -325,6 +352,17 @@ export default class CrearPartidaScene extends Phaser.Scene {
       this.formularioNombre.remove();
       this.formularioNombre = null;
     }
+  }
+
+  obtenerEstadoNavegacion() {
+    return {
+      tipoPartida: this.tipoPartida,
+      tipoPersonaje: this.tipoPersonaje,
+      nombreJugador:
+        this.formularioNombre?.querySelector("#nombreJugador")?.value ||
+        this.nombreJugador,
+      formularioAbierto: Boolean(this.formularioNombre),
+    };
   }
 
   // ==========================================
@@ -370,7 +408,7 @@ export default class CrearPartidaScene extends Phaser.Scene {
       console.log("Tipo de partida:", this.tipoPartida);
 
       // Abrimos la sala de espera con los datos recibidos
-      this.scene.start("SalaEsperaScene", {
+      navegarEscena(this, "SalaEsperaScene", {
         codigo: datos.codigo,
         jugadores: datos.jugadores,
       });
@@ -455,7 +493,7 @@ export default class CrearPartidaScene extends Phaser.Scene {
     boton.setInteractive({ useHandCursor: true });
 
     boton.on("pointerdown", () => {
-      this.scene.start("MenuScene");
+      volverEscena(this, "MenuScene");
     });
   }
 }

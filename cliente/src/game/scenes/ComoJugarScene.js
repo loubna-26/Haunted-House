@@ -1,4 +1,6 @@
 import Phaser from "phaser";
+import { volverEscena } from "../utils/BrowserNavigation.js";
+import centrarEscenaInterfaz from "../utils/centrarEscenaInterfaz.js";
 
 export default class ComoJugarScene extends Phaser.Scene {
   constructor() {
@@ -6,6 +8,8 @@ export default class ComoJugarScene extends Phaser.Scene {
   }
 
   create() {
+    centrarEscenaInterfaz(this);
+
     // Título de la pantalla
     this.add
       .text(400, 75, "CÓMO JUGAR", {
@@ -60,7 +64,7 @@ export default class ComoJugarScene extends Phaser.Scene {
     botonVolver.setInteractive({ useHandCursor: true });
 
     botonVolver.on("pointerdown", () => {
-      this.scene.start("MenuScene");
+      volverEscena(this, "MenuScene");
     });
   }
 

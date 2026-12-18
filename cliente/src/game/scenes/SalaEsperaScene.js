@@ -1,5 +1,7 @@
 import Phaser from "phaser";
-import { socket } from "../multiplayer/socket.js";
+import { socket } from "../../multiplayer/socket.js";
+import { navegarEscena } from "../utils/BrowserNavigation.js";
+import centrarEscenaInterfaz from "../utils/centrarEscenaInterfaz.js";
 
 export default class SalaEsperaScene extends Phaser.Scene {
   constructor() {
@@ -24,6 +26,8 @@ export default class SalaEsperaScene extends Phaser.Scene {
   }
 
   create() {
+    centrarEscenaInterfaz(this);
+
     const centroX = 400;
 
     // Fondo principal
@@ -132,7 +136,7 @@ export default class SalaEsperaScene extends Phaser.Scene {
     // Botón para salir
     this.crearBoton("SALIR DE LA SALA", centroX, 570, 190, 35, () => {
       socket.emit("salir-partida");
-      this.scene.start("MenuScene");
+      navegarEscena(this, "MenuScene");
     });
 
     // Escuchamos las actualizaciones de jugadores del servidor
@@ -152,14 +156,19 @@ export default class SalaEsperaScene extends Phaser.Scene {
 
         // Entramos en la mansión y enviamos todos los datos
         // necesarios para que los jugadores tengan el mismo estado
-        this.scene.start("MansionScene", {
+        navegarEscena(this, "MansionScene", {
           codigo: datos.codigo,
           jugadores: datos.jugadores,
           llaves: datos.llaves,
+          fechaServidor: datos.fechaServidor,
+          terminaEn: datos.terminaEn,
+          duracionPartidaMs: datos.duracionPartidaMs,
 
           // Posiciones aleatorias de las tres llaves
           posicionesLlaves: datos.posicionesLlaves || [],
+          objetos: datos.objetos || [],
           fantasma: datos.fantasma || null,
+          progreso: datos.progreso || { misiones: [], jugadores: [] },
         });
       }
     };

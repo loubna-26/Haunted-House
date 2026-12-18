@@ -1,6 +1,11 @@
 import Phaser from "phaser";
-import { socket } from "../multiplayer/socket.js";
-import aislarEntradaPhaser from "./aislarEntradaPhaser.js";
+import { socket } from "../../multiplayer/socket.js";
+import aislarEntradaPhaser from "../utils/aislarEntradaPhaser.js";
+import {
+  navegarEscena,
+  volverEscena,
+} from "../utils/BrowserNavigation.js";
+import centrarEscenaInterfaz from "../utils/centrarEscenaInterfaz.js";
 
 export default class UnirsePartidaScene extends Phaser.Scene {
   constructor() {
@@ -12,10 +17,22 @@ export default class UnirsePartidaScene extends Phaser.Scene {
     this.busquedaEnCurso = false;
     this.busquedaCancelada = false;
     this.escenaCerrada = false;
+    this.nombreAleatorio = "";
+    this.tipoPersonaje = "chica";
+    this.retomarFormularioAleatorio = false;
+  }
+
+  init(datos = {}) {
+    this.nombreAleatorio = datos.nombreAleatorio || "";
+    this.tipoPersonaje = datos.tipoPersonaje || "chica";
+    this.retomarFormularioAleatorio = Boolean(
+      datos.formularioAleatorioAbierto,
+    );
   }
 
   create() {
     this.escenaCerrada = false;
+    centrarEscenaInterfaz(this);
 
     // Título de la pantalla
     this.add
@@ -40,7 +57,7 @@ export default class UnirsePartidaScene extends Phaser.Scene {
       "Entra utilizando el código de un amigo.",
       290,
       () => {
-        this.scene.start("CodigoInvitacionScene");
+        navegarEscena(this, "CodigoInvitacionScene");
       },
     );
 
@@ -56,6 +73,10 @@ export default class UnirsePartidaScene extends Phaser.Scene {
 
     // Botón para volver al menú
     this.crearBotonVolver();
+
+    if (this.retomarFormularioAleatorio) {
+      this.mostrarFormularioAleatorio();
+    }
 
     this.events.once("shutdown", () => {
       this.escenaCerrada = true;
@@ -201,6 +222,20 @@ export default class UnirsePartidaScene extends Phaser.Scene {
     // Añadir el formulario a la pantalla
     document.getElementById("game").appendChild(this.formulario);
     this.limpiarEntradaFormulario = aislarEntradaPhaser(this.formulario);
+    this.formularioAleatorioAbierto = true;
+
+    const campoNombre = this.formulario.querySelector("#nombreAleatorio");
+    const selectorPersonaje = this.formulario.querySelector(
+      "#personajeAleatorio",
+    );
+    campoNombre.value = this.nombreAleatorio;
+    selectorPersonaje.value = this.tipoPersonaje;
+    campoNombre.addEventListener("input", () => {
+      this.nombreAleatorio = campoNombre.value;
+    });
+    selectorPersonaje.addEventListener("change", () => {
+      this.tipoPersonaje = selectorPersonaje.value;
+    });
 
     // Botón para buscar partida
     document.getElementById("buscarAleatorio").addEventListener("click", () => {
@@ -281,7 +316,7 @@ export default class UnirsePartidaScene extends Phaser.Scene {
       this.eliminarFormulario();
 
       // Entrar en la sala de espera
-      this.scene.start("SalaEsperaScene", {
+      navegarEscena(this, "SalaEsperaScene", {
         codigo: datos.codigo,
         jugadores: datos.jugadores,
       });
@@ -342,6 +377,19 @@ export default class UnirsePartidaScene extends Phaser.Scene {
       this.formulario.remove();
       this.formulario = null;
     }
+    this.formularioAleatorioAbierto = false;
+  }
+
+  obtenerEstadoNavegacion() {
+    return {
+      nombreAleatorio:
+        this.formulario?.querySelector("#nombreAleatorio")?.value ||
+        this.nombreAleatorio,
+      tipoPersonaje:
+        this.formulario?.querySelector("#personajeAleatorio")?.value ||
+        this.tipoPersonaje,
+      formularioAleatorioAbierto: Boolean(this.formulario),
+    };
   }
 
   // Método para regresar al menú principal
@@ -356,7 +404,7 @@ export default class UnirsePartidaScene extends Phaser.Scene {
     boton.setInteractive({ useHandCursor: true });
 
     boton.on("pointerdown", () => {
-      this.scene.start("MenuScene");
+      volverEscena(this, "MenuScene");
     });
   }
 

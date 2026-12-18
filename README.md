@@ -7,9 +7,13 @@ al fantasma.
 
 ## Arquitectura
 
-- `cliente/`: aplicación web y escenas Phaser. `src/game/` contiene menú, sala
-  de espera, mansión, personajes y fantasma; `src/multiplayer/socket.js`
-  configura la conexión Socket.IO.
+- `cliente/`: aplicación web y escenas Phaser. `src/game/scenes/` contiene las
+  pantallas; `entities/`, los jugadores y fantasmas; `audio/`, el ambiente y
+  sus controles; `utils/`, la navegación y utilidades de interfaz. La conexión
+  Socket.IO está en `src/multiplayer/socket.js`.
+- `cliente/src/game/utils/BrowserNavigation.js` mantiene el historial de
+  escenas con las flechas del navegador, conserva los datos de formularios y
+  bloquea esos cambios mientras hay una sala o partida activa.
 - `server/`: servidor Express y Socket.IO. `src/rooms/RoomManager.js` conserva
   el estado de las salas y aplica reglas de partida; `src/sockets/gameSocket.js`
   valida y distribuye eventos.
@@ -34,6 +38,39 @@ confirmado por el servidor.
    contacto, aplica el tiempo de invulnerabilidad y resta vidas.
 5. La salida requiere las tres llaves. El primer jugador validado en la puerta
    gana; si todos pierden sus vidas, la partida termina en derrota.
+6. El equipo dispone de dos minutos desde el inicio para recoger las llaves y
+   escapar. El servidor sincroniza la cuenta atrás y declara la derrota si se
+   agota el tiempo.
+
+## Haunted House 2.0: progreso implementado
+
+- Cada llave recogida concede puntos y XP al jugador que la encuentra.
+- Hay dos misiones cooperativas: recoger las tres llaves y sobrevivir durante
+  60 segundos. Sus recompensas las concede el servidor una sola vez.
+- El servidor genera eventos temporizados de apagón, niebla o pista de llave y
+  los transmite a todos los jugadores de la sala. Si el equipo tarda en
+  encontrar llaves, aumenta la posibilidad de recibir una pista.
+- La interfaz avisa cuando el fantasma está cerca. Si un jugador logra salir
+  de una persecución validada por el servidor, recibe una recompensa y el logro
+  «Escapista» una sola vez por partida.
+- Se generan una poción (recupera una vida, hasta el máximo de tres) y una
+  bomba de humo de un solo uso (ralentiza al fantasma durante nueve segundos;
+  se activa con ESPACIO). El servidor valida proximidad, disponibilidad y uso.
+- Recoger llaves u objetos produce un efecto visual y un breve tono sintetizado
+  cuando el navegador permite audio.
+- El ambiente sonoro usa el bucle original
+  `cliente/public/assets/audio/ambience/haunted-house-loop.wav` y continúa al
+  navegar entre pantallas. El control de altavoz permite silenciarlo o
+  reactivarlo; el botón de inicio desbloquea el audio cuando el navegador
+  requiere una interacción. Los pasos, avisos del fantasma y recompensas
+  usan Web Audio. No se añaden dependencias.
+- Al terminar, se muestra la duración, las llaves, las misiones, los puntos,
+  la XP, el nivel de sesión y los logros.
+
+La XP y los niveles son por partida y se guardan únicamente en la memoria del
+servidor; no hay cuentas ni persistencia entre partidas o reinicios. La música
+melódica y otros efectos de sonido, además de objetos especiales adicionales,
+siguen pendientes y no se presentan como funcionalidades implementadas.
 
 ## Preparación y ejecución
 
@@ -70,7 +107,8 @@ npm.cmd --prefix cliente run build
 
 Las pruebas de `RoomManager` cubren posiciones de llaves, límites y duplicados
 de sala, permisos de inicio, validación de movimiento y paredes, recogida
-cercana, victoria, daño, derrota y emparejamiento público. Durante el
+cercana, recompensas idempotentes, misiones cooperativas, eventos, generación y
+uso validado de objetos, victoria, daño, derrota y emparejamiento público. Durante el
 desarrollo también se validaron flujos de Socket.IO contra un servidor local
 temporal; esos casos todavía no están integrados en la suite automática. Para
 la presentación final se deben probar manualmente dos, tres y cuatro
@@ -78,11 +116,13 @@ navegadores/dispositivos, partidas públicas y privadas y desconexiones.
 
 ## Recursos y presentación
 
-- Mapa: `cliente/public/assets/maps/mansion-reference.png`.
-- Personajes: `cliente/public/assets/images/characters/`.
-- Fantasma: `cliente/public/assets/images/enemies/ghst.png`.
-- La escala del juego conserva `Phaser.Scale.RESIZE`; la cámara de la mansión
-  sigue al jugador y mantiene el mapa sin deformarlo.
+- Recursos organizados en `cliente/public/assets/`:
+  - `audio/ambience/`: bucle ambiental del juego.
+  - `images/characters/`: sprites de jugadores.
+  - `images/enemies/`: sprites de fantasmas.
+  - `images/maps/`: mapa de la mansión.
+- La escala del juego conserva `Phaser.Scale.RESIZE`; la cámara ajusta el zoom
+  al tamaño del mapa para mostrar la mansión completa sin deformarla.
 
 ## Uso de inteligencia artificial
 

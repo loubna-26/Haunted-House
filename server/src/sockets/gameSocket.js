@@ -3,6 +3,7 @@ const {
   unirsePartida,
   buscarPartidaPublica,
   iniciarPartida,
+  finalizarPartidaPorTiempo,
   actualizarPosicionJugador,
   obtenerPartida,
   obtenerEstadoFantasma,
@@ -10,6 +11,13 @@ const {
   registrarAtaqueJugador,
   registrarVictoriaPartida,
   registrarRecogidaLlave,
+  obtenerProgresoPartida,
+  actualizarProgresoPartida,
+  intentarEventoMansion,
+  obtenerEstadoObjetos,
+  registrarRecogidaObjeto,
+  registrarEvasionFantasma,
+  usarObjeto,
 } = require("../rooms/RoomManager");
 
 // ==========================================
@@ -78,7 +86,7 @@ function comprobarJugadorLibre(socket) {
 // GESTIONAR SALIDA DE UN JUGADOR
 // ==========================================
 
-function gestionarSalidaJugador(socket, io) {
+function gestionarSalidaJugador(socket, io, cancelarTemporizador) {
   const codigo = socket.partidaActual;
 
   if (!codigo) return;
@@ -90,20 +98,24 @@ function gestionarSalidaJugador(socket, io) {
 
   if (!resultado) return;
 
-  if (resultado.partida) {
-    // Avisamos a los demás jugadores
-    io.to(codigo).emit("jugador-salio", {
-      nombre: resultado.jugador.nombre,
-      mensaje: `${resultado.jugador.nombre} ha abandonado la partida.`,
-      jugadores: resultado.partida.jugadores,
-    });
-
-    // Actualizamos la lista de jugadores
-    io.to(codigo).emit("jugadores-actualizados", {
-      codigo,
-      jugadores: resultado.partida.jugadores,
-    });
+  if (!resultado.partida) {
+    cancelarTemporizador(codigo);
+    console.log(resultado.jugador.nombre, "ha abandonado la partida:", codigo);
+    return;
   }
+
+  // Avisamos a los demás jugadores
+  io.to(codigo).emit("jugador-salio", {
+    nombre: resultado.jugador.nombre,
+    mensaje: `${resultado.jugador.nombre} ha abandonado la partida.`,
+    jugadores: resultado.partida.jugadores,
+  });
+
+  // Actualizamos la lista de jugadores
+  io.to(codigo).emit("jugadores-actualizados", {
+    codigo,
+    jugadores: resultado.partida.jugadores,
+  });
 
   console.log(resultado.jugador.nombre, "ha abandonado la partida:", codigo);
 }
@@ -113,6 +125,43 @@ function gestionarSalidaJugador(socket, io) {
 // ==========================================
 
 function configurarSockets(io) {
+  const temporizadoresPartida = new Map();
+  const cancelarTemporizador = (codigo) => {
+    const temporizador = temporizadoresPartida.get(codigo);
+    if (temporizador) clearTimeout(temporizador);
+    temporizadoresPartida.delete(codigo);
+  };
+  const emitirFinPartida = (codigo, resultado) => {
+    cancelarTemporizador(codigo);
+    io.to(codigo).emit("partida-terminada", {
+      codigo,
+      ...resultado,
+    });
+  };
+  const programarFinPartida = (codigo, terminaEn) => {
+    cancelarTemporizador(codigo);
+
+    const comprobarFin = () => {
+      const restante = terminaEn - Date.now();
+      if (restante > 0) {
+        temporizadoresPartida.set(
+          codigo,
+          setTimeout(comprobarFin, restante),
+        );
+        return;
+      }
+
+      temporizadoresPartida.delete(codigo);
+      const resultado = finalizarPartidaPorTiempo(codigo);
+      if (resultado) emitirFinPartida(codigo, resultado);
+    };
+
+    temporizadoresPartida.set(
+      codigo,
+      setTimeout(comprobarFin, Math.max(0, terminaEn - Date.now())),
+    );
+  };
+
   io.on("connection", (socket) => {
     console.log("Jugador conectado:", socket.id);
 
@@ -298,19 +347,28 @@ function configurarSockets(io) {
         return;
       }
 
+      programarFinPartida(codigo, resultado.partida.terminaEn);
+      const fechaServidor = Date.now();
+
       // Avisamos a todos los jugadores de que comienza la partida
       io.to(codigo).emit("partida-iniciada", {
         codigo,
         jugadores: resultado.partida.jugadores,
+        fechaServidor,
+        terminaEn: resultado.partida.terminaEn,
+        duracionPartidaMs:
+          resultado.partida.terminaEn - resultado.partida.iniciadaEn,
 
         // Enviamos el estado de las llaves
         llaves: resultado.partida.llaves,
 
         // Enviamos las posiciones aleatorias compartidas
         posicionesLlaves: resultado.partida.posicionesLlaves,
+        objetos: obtenerEstadoObjetos(codigo),
         fantasma: obtenerEstadoFantasma(codigo),
 
         totalLlaves: 0,
+        progreso: obtenerProgresoPartida(codigo),
       });
 
       console.log("Partida iniciada:", codigo);
@@ -361,6 +419,27 @@ function configurarSockets(io) {
         "fantasma-movido",
         obtenerEstadoFantasma(datos.codigo),
       );
+
+      const recompensaEvasion = registrarEvasionFantasma(
+        datos.codigo,
+        socket.id,
+      );
+      if (recompensaEvasion) {
+        io.to(datos.codigo).emit("progreso-partida", {
+          progreso: obtenerProgresoPartida(datos.codigo),
+          recompensas: [recompensaEvasion],
+        });
+      }
+
+      const progreso = actualizarProgresoPartida(datos.codigo);
+      if (progreso) {
+        io.to(datos.codigo).emit("progreso-partida", progreso);
+      }
+
+      const evento = intentarEventoMansion(datos.codigo);
+      if (evento) {
+        io.to(datos.codigo).emit("evento-mansion", evento);
+      }
     });
 
     // ========================================
@@ -393,11 +472,12 @@ function configurarSockets(io) {
       });
 
       if (resultado.derrota) {
-        io.to(codigo).emit("partida-terminada", {
-          codigo,
+        emitirFinPartida(codigo, {
           ganador: null,
           jugadores: resultado.jugadores,
+          motivo: "vidas-agotadas",
           mensaje: "Todos los jugadores han perdido sus vidas.",
+          resumen: resultado.resumen,
         });
       }
 
@@ -432,7 +512,57 @@ function configurarSockets(io) {
         llaves: resultado.llaves,
         totalLlaves: resultado.totalLlaves,
         jugador: resultado.jugador,
+        recompensas: resultado.recompensas,
+        progreso: resultado.progreso,
       });
+    });
+
+    socket.on("recoger-objeto", (datos) => {
+      const codigo = socket.partidaActual;
+      if (!codigo) return;
+
+      const resultado = registrarRecogidaObjeto(
+        codigo,
+        socket.id,
+        datos?.id,
+      );
+      if (!resultado) {
+        socket.emit("recogida-objeto-rechazada", { id: datos?.id });
+        return;
+      }
+
+      io.to(codigo).emit("objetos-actualizados", {
+        objetos: resultado.objetos,
+        jugador: resultado.jugador,
+        tipo: resultado.tipo,
+        recompensas: resultado.recompensas,
+        progreso: resultado.progreso,
+      });
+
+      if (resultado.tipo === "pocion") {
+        io.to(codigo).emit("vidas-actualizadas", {
+          jugadores: resultado.jugadores,
+        });
+      }
+    });
+
+    socket.on("usar-objeto", () => {
+      const codigo = socket.partidaActual;
+      if (!codigo) return;
+
+      const resultado = usarObjeto(codigo, socket.id);
+      if (!resultado) {
+        socket.emit("uso-objeto-rechazado");
+        return;
+      }
+
+      io.to(codigo).emit("objeto-usado", {
+        jugador: resultado.jugador,
+        fantasma: resultado.fantasma,
+        duracionMs: resultado.duracionMs,
+        mensaje: `${resultado.jugador.nombre} ha usado una bomba de humo.`,
+      });
+      io.to(codigo).emit("fantasma-movido", resultado.fantasma);
     });
 
     // ========================================
@@ -451,11 +581,15 @@ function configurarSockets(io) {
         return;
       }
 
-      io.to(codigo).emit("partida-terminada", {
-        codigo: resultado.codigo,
+      emitirFinPartida(codigo, {
         ganador: resultado.ganador,
         jugadores: resultado.jugadores,
-        mensaje: `¡${resultado.ganador.nombre} ha conseguido escapar!`,
+        motivo: resultado.motivo,
+        mensaje:
+          resultado.motivo === "tiempo-agotado"
+            ? resultado.mensaje
+            : `¡${resultado.ganador.nombre} ha conseguido escapar!`,
+        resumen: resultado.resumen,
       });
     });
 
@@ -464,7 +598,7 @@ function configurarSockets(io) {
     // ========================================
 
     socket.on("salir-partida", () => {
-      gestionarSalidaJugador(socket, io);
+      gestionarSalidaJugador(socket, io, cancelarTemporizador);
     });
 
     // ========================================
@@ -474,7 +608,7 @@ function configurarSockets(io) {
     socket.on("disconnect", () => {
       console.log("Jugador desconectado:", socket.id);
 
-      gestionarSalidaJugador(socket, io);
+      gestionarSalidaJugador(socket, io, cancelarTemporizador);
     });
   });
 }

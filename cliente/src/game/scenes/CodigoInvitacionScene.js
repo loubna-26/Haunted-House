@@ -1,6 +1,11 @@
 import Phaser from "phaser";
-import { socket } from "../multiplayer/socket.js";
-import aislarEntradaPhaser from "./aislarEntradaPhaser.js";
+import { socket } from "../../multiplayer/socket.js";
+import aislarEntradaPhaser from "../utils/aislarEntradaPhaser.js";
+import {
+  navegarEscena,
+  volverEscena,
+} from "../utils/BrowserNavigation.js";
+import centrarEscenaInterfaz from "../utils/centrarEscenaInterfaz.js";
 
 export default class CodigoInvitacionScene extends Phaser.Scene {
   constructor() {
@@ -12,9 +17,23 @@ export default class CodigoInvitacionScene extends Phaser.Scene {
     this.solicitudEnviada = false;
     this.formularioNombre = null;
     this.limpiarEntradaFormulario = null;
+    this.nombreJugador = "";
+    this.tipoPersonaje = "chica";
+    this.retomarFormularioNombre = false;
+  }
+
+  init(datos = {}) {
+    this.codigo = datos.codigo || "";
+    this.nombreJugador = datos.nombreJugador || "";
+    this.tipoPersonaje = datos.tipoPersonaje || "chica";
+    this.retomarFormularioNombre = Boolean(datos.formularioAbierto);
+    this.formularioAbierto = false;
+    this.solicitudEnviada = false;
   }
 
   create() {
+    centrarEscenaInterfaz(this);
+
     // Título de la pantalla
     this.add
       .text(400, 130, "UNIRSE A PARTIDA", {
@@ -52,6 +71,7 @@ export default class CodigoInvitacionScene extends Phaser.Scene {
         align: "center",
       })
       .setOrigin(0.5);
+    this.actualizarCodigoTexto();
 
     // ======================================
     // ESCRIBIR Y PEGAR EL CÓDIGO
@@ -123,7 +143,7 @@ export default class CodigoInvitacionScene extends Phaser.Scene {
       console.log("Jugadores conectados:", datos.jugadores);
 
       // Entramos en la sala de espera
-      this.scene.start("SalaEsperaScene", {
+      navegarEscena(this, "SalaEsperaScene", {
         codigo: datos.codigo,
         jugadores: datos.jugadores,
       });
@@ -186,8 +206,12 @@ export default class CodigoInvitacionScene extends Phaser.Scene {
     this.crearBoton("VOLVER", 500, () => {
       if (this.solicitudEnviada) return;
 
-      this.scene.start("UnirsePartidaScene");
+      volverEscena(this, "UnirsePartidaScene");
     });
+
+    if (this.retomarFormularioNombre) {
+      this.mostrarFormularioNombre();
+    }
 
     // ======================================
     // LIMPIAR EVENTOS AL SALIR
@@ -279,6 +303,10 @@ export default class CodigoInvitacionScene extends Phaser.Scene {
     campoNombre.type = "text";
     campoNombre.placeholder = "Escribe tu nombre...";
     campoNombre.maxLength = 15;
+    campoNombre.value = this.nombreJugador;
+    campoNombre.addEventListener("input", () => {
+      this.nombreJugador = campoNombre.value;
+    });
 
     Object.assign(campoNombre.style, {
       width: "100%",
@@ -358,12 +386,12 @@ export default class CodigoInvitacionScene extends Phaser.Scene {
     // Añadimos los botones al contenedor
     contenedorPersonajes.append(botonChica, botonChico);
 
-    // Por defecto, seleccionamos chica
-    let tipoPersonaje = "chica";
+    let tipoPersonaje = this.tipoPersonaje;
 
     // Función para cambiar el personaje seleccionado
     const seleccionarPersonaje = (tipo) => {
       tipoPersonaje = tipo;
+      this.tipoPersonaje = tipo;
 
       // Marcamos visualmente el personaje seleccionado
       botonChica.style.border =
@@ -382,6 +410,7 @@ export default class CodigoInvitacionScene extends Phaser.Scene {
     botonChico.addEventListener("click", () => {
       seleccionarPersonaje("chico");
     });
+    seleccionarPersonaje(tipoPersonaje);
 
     // ======================================
     // MENSAJE DE ERROR
@@ -525,6 +554,17 @@ export default class CodigoInvitacionScene extends Phaser.Scene {
     }
 
     this.formularioAbierto = false;
+  }
+
+  obtenerEstadoNavegacion() {
+    return {
+      codigo: this.codigo,
+      nombreJugador:
+        this.formularioNombre?.querySelector("input")?.value ||
+        this.nombreJugador,
+      tipoPersonaje: this.tipoPersonaje,
+      formularioAbierto: Boolean(this.formularioAbierto),
+    };
   }
 
   // ======================================

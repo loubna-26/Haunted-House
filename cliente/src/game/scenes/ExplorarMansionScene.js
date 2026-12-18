@@ -1,6 +1,7 @@
 import Phaser from "phaser";
-import Player from "./Player.js";
-import mundo from "../../../shared/gameWorld.json";
+import { volverEscena } from "../utils/BrowserNavigation.js";
+import Player from "../entities/Player.js";
+import mundo from "../../../../shared/gameWorld.json";
 
 export default class ExplorarMansionScene extends Phaser.Scene {
   constructor() {
@@ -13,7 +14,7 @@ export default class ExplorarMansionScene extends Phaser.Scene {
 
   preload() {
     // Cargar la imagen de la mansión
-    this.load.image("mansion", "/assets/maps/mansion-reference.png");
+    this.load.image("mansion", "/assets/images/maps/mansion-reference.png");
 
     // Cargar los personajes
     this.load.spritesheet("chica", "/assets/images/characters/player-girl.png", {
@@ -106,7 +107,7 @@ export default class ExplorarMansionScene extends Phaser.Scene {
     this.botonVolver.setInteractive({ useHandCursor: true });
 
     this.botonVolver.on("pointerdown", () => {
-      this.scene.start("MenuScene");
+      volverEscena(this, "MenuScene");
     });
 
     // ======================================
