@@ -33,10 +33,11 @@ app.get("/", (req, res) => {
 // Activamos los eventos de Socket.IO
 configurarSockets(io);
 
-// Definimos el puerto del servidor
-const PUERTO = 3000;
+// Utilizamos el puerto proporcionado por Render.
+// Si ejecutamos el proyecto localmente, utilizamos el puerto 3000.
+const PUERTO = process.env.PORT || 3000;
 
-// Ponemos el servidor en marcha
-servidor.listen(PUERTO, () => {
-  console.log(`Servidor iniciado en http://localhost:${PUERTO}`);
+// Escuchamos en todas las interfaces de red para permitir conexiones externas.
+servidor.listen(PUERTO, "0.0.0.0", () => {
+  console.log(`Servidor de Haunted House iniciado en el puerto ${PUERTO}`);
 });
