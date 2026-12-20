@@ -39,37 +39,44 @@ El juego combina exploración, trabajo en equipo, suspense y comunicación multi
 
 ## 📸 Capturas del videojuego
 
-Descubre las diferentes pantallas y funcionalidades de Haunted House.
-
 ### 🏠 Pantalla de bienvenida
 
-<img width="1573" height="903" alt="Pantalla de bienvenida" src="https://github.com/user-attachments/assets/2492d5d5-4247-44b3-bda1-feafb153baac" />
+\<p align="center">
+&#x20; \<img src="[https://github.com/user-attachments/assets/2492d5d5-4247-44b3-bda1-feafb153baac](https://github.com/user-attachments/assets/2492d5d5-4247-44b3-bda1-feafb153baac)" width="650" alt="Pantalla de bienvenida">
+\</p>
 
 ### 🎮 Menú principal
 
-<img width="1097" height="891" alt="Menú principal" src="https://github.com/user-attachments/assets/2be95eda-0f48-4fe8-967c-918c92476a92" />
+\<p align="center">   \<img src="[https://github.com/user-attachments/assets/2be95eda-0f48-4fe8-967c-918c92476a92](https://github.com/user-attachments/assets/2be95eda-0f48-4fe8-967c-918c92476a92)" width="650" alt="Menú principal"> \</p>
 
 ### 🧍 Selección de personaje
 
-<img width="792" height="596" alt="Selección de personaje" src="https://github.com/user-attachments/assets/ab46c8b6-a703-4d48-b36b-9fce302f77f1" />
+\<p align="center">
+&#x20; \<img src="[https://github.com/user-attachments/assets/ab46c8b6-a703-4d48-b36b-9fce302f77f1](https://github.com/user-attachments/assets/ab46c8b6-a703-4d48-b36b-9fce302f77f1)" width="550" alt="Selección de personaje">
+\</p>
 
 ### 👥 Sala de espera
 
-<img width="1151" height="762" alt="Sala de espera" src="https://github.com/user-attachments/assets/f1fcfe4f-3659-48f6-8747-50a7bdd3d7ab" />
+\<p align="center">
+&#x20; \<img src="[https://github.com/user-attachments/assets/f1fcfe4f-3659-48f6-8747-50a7bdd3d7ab](https://github.com/user-attachments/assets/f1fcfe4f-3659-48f6-8747-50a7bdd3d7ab)" width="650" alt="Sala de espera">
+\</p>
 
 ### 🏚️ Exploración y jugabilidad
 
-<img width="1915" height="907" alt="Partida en la mansión" src="https://github.com/user-attachments/assets/99bedd12-9f91-414c-b92b-a7a1e0b9c320" />
+\<p align="center">
+&#x20; \<img src="[https://github.com/user-attachments/assets/99bedd12-9f91-414c-b92b-a7a1e0b9c320](https://github.com/user-attachments/assets/99bedd12-9f91-414c-b92b-a7a1e0b9c320)" width="750" alt="Partida en la mansión">
+\</p>
 
 ### 🌐 Resultados de la partida
 
-**🏆 Cuando el jugador consigue escapar:**
+**🏆 Victoria**
 
-<img width="1133" height="587" alt="Pantalla de victoria" src="https://github.com/user-attachments/assets/413211cb-1d53-4678-b76f-0cd85072c5f2" />
+\<p align="center">   \<img src="[https://github.com/user-attachments/assets/413211cb-1d53-4678-b76f-0cd85072c5f2](https://github.com/user-attachments/assets/413211cb-1d53-4678-b76f-0cd85072c5f2)" width="650" alt="Pantalla de victoria"> \</p>
 
-**💀 Cuando el jugador es eliminado:**
+**💀 Derrota**
 
-<img width="846" height="570" alt="Pantalla de derrota" src="https://github.com/user-attachments/assets/51db54c9-c159-441e-84f5-9f69be4d3eda" />
+\<p align="center">   \<img src="[https://github.com/user-attachments/assets/51db54c9-c159-441e-84f5-9f69be4d3eda](https://github.com/user-attachments/assets/51db54c9-c159-441e-84f5-9f69be4d3eda)" width="650" alt="Pantalla de derrota"> \</p>
+
 
 ## 🛠️ Tecnologías utilizadas
 
