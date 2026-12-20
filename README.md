@@ -41,46 +41,35 @@ El juego combina exploración, trabajo en equipo, suspense y comunicación multi
 
 ### 🏠 Pantalla de bienvenida
 
-\<p align="center">   \<img src="[https://github.com/user-attachments/assets/1331545e-9d86-4c29-9c16-99261001b358](https://github.com/user-attachments/assets/1331545e-9d86-4c29-9c16-99261001b358)" width="550" alt="Pantalla de bienvenida"> \</p>
+<img width="1573" height="903" alt="Captura de pantalla 2026-12-20 014531" src="https://github.com/user-attachments/assets/372fb74b-ffce-4027-833c-cf329b6f9f8e" />
+
 
 ### 🎮 Menú principal
 
-\<p align="center">
-&#x20; \<img src="[https://github.com/user-attachments/assets/f4b3dd1f-95c9-4ab0-aae4-660cb152e701](https://github.com/user-attachments/assets/f4b3dd1f-95c9-4ab0-aae4-660cb152e701)" width="550" alt="Menú principal">
-\</p>
+<img width="1097" height="891" alt="Captura de pantalla 2026-12-20 014556" src="https://github.com/user-attachments/assets/39e3cfd4-2906-4319-9418-4ccf7c114890" />
 
 ### 🧍 Selección de personaje
 
-\<p align="center">
-&#x20; \<img src="[https://github.com/user-attachments/assets/b382eee1-a59b-42a9-b408-a9836133b0d0](https://github.com/user-attachments/assets/b382eee1-a59b-42a9-b408-a9836133b0d0)" width="450" alt="Selección de personaje">
-\</p>
+<img width="792" height="596" alt="Captura de pantalla 2026-12-20 014639" src="https://github.com/user-attachments/assets/d35d1a58-3a98-4dba-852f-129d8ade6111" />
 
 ### 👥 Sala de espera
 
-\<p align="center">
-&#x20; \<img src="[https://github.com/user-attachments/assets/a74b86be-0c63-4d95-9431-d56248a83cf9](https://github.com/user-attachments/assets/a74b86be-0c63-4d95-9431-d56248a83cf9)" width="550" alt="Sala de espera">
-\</p>
+<img width="1151" height="762" alt="Captura de pantalla 2026-12-20 014722" src="https://github.com/user-attachments/assets/d16765f8-0d5e-4525-a9f9-b1395af28ca1" />
+
 
 ### 🏚️ Exploración y jugabilidad
 
-\<p align="center">
-&#x20; \<img src="[https://github.com/user-attachments/assets/a6a5b2c7-df07-4bbc-98f3-cd3d9227d82f](https://github.com/user-attachments/assets/a6a5b2c7-df07-4bbc-98f3-cd3d9227d82f)" width="650" alt="Partida en la mansión">
-\</p>
+<img width="1915" height="907" alt="Captura de pantalla 2026-12-20 015022" src="https://github.com/user-attachments/assets/6549a9c2-8029-4fcb-a8af-a740846f790f" />
 
 ### 🌐 Resultados de la partida
 
 **🏆 Victoria**
 
-\<p align="center">
-&#x20; \<img src="[https://github.com/user-attachments/assets/624d55bd-18c8-49e5-89d3-4b9565d7c961](https://github.com/user-attachments/assets/624d55bd-18c8-49e5-89d3-4b9565d7c961)" width="500" alt="Pantalla de victoria">
-\</p>
+<img width="1133" height="587" alt="Captura de pantalla 2026-12-20 015047" src="https://github.com/user-attachments/assets/a04abed9-2ff8-4e3b-82af-ccb6e037959a" />
 
 **💀 Derrota**
 
-\<p align="center">
-&#x20; \<img src="[https://github.com/user-attachments/assets/d0deeaa0-0c44-410d-b24d-47c82a2d49b6](https://github.com/user-attachments/assets/d0deeaa0-0c44-410d-b24d-47c82a2d49b6)" width="500" alt="Pantalla de derrota">
-\</p>
-
+<img width="846" height="570" alt="Captura de pantalla 2026-12-20 015100" src="https://github.com/user-attachments/assets/62fd50ea-3171-48e5-8ada-8e4ad1fd8d95" />
 
 ## 🛠️ Tecnologías utilizadas
 
